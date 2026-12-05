@@ -84,6 +84,7 @@ local reducedFlicker = false
 player:SetAttribute("ReducedFlicker", false)
 local currentZone = "office"
 local stamina, exhausted, sprintHeld, touchSprint = 1, false, false, false
+local sprintGamepad: Enum.UserInputType? = nil
 local logEntries: { any } = {}
 
 ---------------------------------------------------------------- UI root
@@ -1052,6 +1053,7 @@ UIS.InputBegan:Connect(function(input, gp)
 	local k = input.KeyCode
 	if k == Enum.KeyCode.LeftShift then sprintHeld = true end
 	if gp then return end
+	if k == Enum.KeyCode.ButtonL3 then sprintGamepad = input.UserInputType end
 	if k == Enum.KeyCode.Z then sendPing("here")
 	elseif k == Enum.KeyCode.X then sendPing("danger")
 	elseif k == Enum.KeyCode.C then sendPing("regroup")
@@ -1061,6 +1063,13 @@ UIS.InputBegan:Connect(function(input, gp)
 end)
 UIS.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.LeftShift then sprintHeld = false end
+	if input.KeyCode == Enum.KeyCode.ButtonL3 and input.UserInputType == sprintGamepad then sprintGamepad = nil end
+end)
+UIS.GamepadDisconnected:Connect(function(gamepad)
+	if sprintGamepad == gamepad then sprintGamepad = nil end
+end)
+UIS.WindowFocusReleased:Connect(function()
+	sprintHeld, sprintGamepad = false, nil
 end)
 
 ---------------------------------------------------------------- movement + main loop
@@ -1075,7 +1084,7 @@ local function updateMovement(dt: number)
 	local ch = player.Character
 	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
-	local want = sprintHeld or touchSprint
+	local want = sprintHeld or touchSprint or sprintGamepad ~= nil
 	if not want then exhausted = false end -- empty tank needs a release + re-press
 	local sprinting = want and not exhausted and stamina > 0 and hum.MoveDirection.Magnitude > .1
 	if sprinting then
@@ -1127,29 +1136,75 @@ renderLogs()
 renderStation()
 
 ---------------------------------------------------------------- light budget: far fixtures off, shadows only close by
-local LIGHT_ON, SHADOW_ON = 150, 64
-local fixtures: { [Light]: boolean } = {} -- light -> built with shadows
-local function trackLight(d: Instance)
-	if d:IsA("SurfaceLight") then
-		fixtures[d] = d.Shadows
-		d.Destroying:Once(function() fixtures[d] = nil end)
+-- The little desk, basin and waypoint point lights used to stay on across all streamed chunks.
+-- The visible lamp meshes still mark the route beyond the local lighting budget.
+local touchOnly = UIS.TouchEnabled and not UIS.KeyboardEnabled
+local fixtureRadius = if touchOnly then 108 else 150
+local accentRadius = if touchOnly then 72 else 96
+local shadowRadius = if touchOnly then 44 else 64
+local maxShadows = if touchOnly then 2 else 4
+type Fixture = { part: BasePart, enabled: boolean, shadow: boolean, radius: number }
+local fixtures: { [Light]: Fixture } = {}
+
+local function updateFixture(light: Light, fixture: Fixture, eye: Vector3): number
+	local offset = fixture.part.Position - eye
+	local distanceSquared = offset:Dot(offset)
+	if not lightBusy[light] then
+		local enabled = fixture.enabled and distanceSquared < fixture.radius * fixture.radius
+		if light.Enabled ~= enabled then light.Enabled = enabled end
 	end
+	return distanceSquared
+end
+
+local function trackLight(light: Instance)
+	if not light:IsA("Light") or fixtures[light] then return end
+	local part = light.Parent
+	if not part or not part:IsA("BasePart") then return end
+	local fixture = { part = part, enabled = light.Enabled, shadow = light.Shadows,
+		radius = if light:IsA("PointLight") then accentRadius else fixtureRadius }
+	fixtures[light] = fixture
+	-- Cull on arrival so a streamed chunk never switches all its shadows on for a polling interval.
+	light.Shadows = false
+	local camera = workspace.CurrentCamera
+	if camera then updateFixture(light, fixture, camera.CFrame.Position) end
 end
 task.spawn(function()
-	local world = workspace:WaitForChild("FreeRunWorld")
-	world.DescendantAdded:Connect(trackLight)
-	for _, d in world:GetDescendants() do trackLight(d) end
+	local chunks = workspace:WaitForChild("FreeRunWorld"):WaitForChild("Chunks")
+	chunks.DescendantAdded:Connect(trackLight)
+	chunks.DescendantRemoving:Connect(function(inst)
+		if not inst:IsA("Light") then return end
+		local fixture = fixtures[inst]
+		if fixture then
+			if not lightBusy[inst] then inst.Enabled = fixture.enabled end
+			inst.Shadows = fixture.shadow
+			fixtures[inst] = nil
+		end
+	end)
+	for _, d in chunks:GetDescendants() do trackLight(d) end
+	local candidates = {}
 	while true do
-		task.wait(.5)
 		local cam = workspace.CurrentCamera
-		local at = cam and cam.CFrame.Position
-		if at then
-			for l, shadows in fixtures do
-				if lightBusy[l] or not l.Parent then continue end -- events own it until release
-				local d = ((l.Parent :: BasePart).Position - at).Magnitude
-				l.Enabled = d < LIGHT_ON
-				l.Shadows = shadows and d < SHADOW_ON
+		if cam then
+			local eye = cam.CFrame.Position
+			table.clear(candidates)
+			for light, fixture in fixtures do
+				local distance = updateFixture(light, fixture, eye)
+				if fixture.shadow and light.Enabled and distance < shadowRadius * shadowRadius then
+					table.insert(candidates, { light = light, distance = distance, position = fixture.part.Position })
+				elseif light.Shadows then
+					light.Shadows = false
+				end
+			end
+			table.sort(candidates, function(a, b)
+				if a.distance ~= b.distance then return a.distance < b.distance end
+				if a.position.X ~= b.position.X then return a.position.X < b.position.X end
+				return a.position.Z < b.position.Z
+			end)
+			for index, item in candidates do
+				local enabled = index <= maxShadows
+				if item.light.Shadows ~= enabled then item.light.Shadows = enabled end
 			end
 		end
+		task.wait(.5)
 	end
 end)

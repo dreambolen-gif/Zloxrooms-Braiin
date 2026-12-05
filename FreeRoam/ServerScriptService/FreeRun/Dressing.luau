@@ -26,10 +26,10 @@ export type Api = {
 type Item = { string | number } -- { name, u, v, rot?, y? }
 local VIGNETTES: { [string]: { Item } } = {
 	camp = { { "L0Mattress", 0, 2.4, 90 }, { "L0Lantern", 4.5, 1 }, { "L0Backpack", -4.7, 1.2, 20 }, { "L0Bottle", 4.4, 2.8 }, { "L0Shoe", -1.5, 5.2, 70 } },
-	supplies = { { "CardboardBox", -1.5, 1.5 }, { "CardboardBox", 1.2, 1.5, 12 }, { "CardboardBox", -1.4, 1.5, 33, 2.0 }, { "L0Bucket", 2.9, 1.2 }, { "L0Bottle", 2.5, 2.4 }, { "L0Bottle", 1.9, 3.1 } }, -- kept 2.6+ from the corner: the next wall's lockers stick out 2.7
-	desk = { { "Desk", 0, 1.9 }, { "CRT", -1, 1.9, 0, 3.1 }, { "L0PlainChair", .4, 4.8, 180 }, { "FilingCabinet", 4.6, 1.4 }, { "CardboardBox", -4.6, 1.4, 8 } },
+	supplies = { { "CardboardBox", -2.5, 2 }, { "CardboardBox", .4, 2, 5 }, { "CardboardBox", -2.5, 2, -3, 2.01 }, { "L0Bucket", 3.25, 1.2 }, { "L0Bottle", 2.65, 2.9 }, { "L0Bottle", 3.55, 3.1 } },
+	desk = { { "Desk", 0, 2.25 }, { "CRT", -1, 2.25, 0, 3.14 }, { "L0PlainChair", .4, 5.45, 180 }, { "FilingCabinet", 3.5, 5.9 }, { "CardboardBox", -2.65, 6.05, 8 } },
 	hazard = { { "L0WetSignB", 0, 2.4, 15 }, { "L0Cone", -2.4, 3.2 }, { "L0Cone", 2.6, 4 }, { "L0Bucket", 4, 1.2 } }, -- L0WetSign renders invisible from every side; L0WetSignB is the Blender batch 4 rebuild (absent until imported)
-	cabinets = { { "FilingCabinet", -1.1, 1.4 }, { "FilingCabinet", 1.1, 1.4 }, { "CardboardBox", -1, 1.4, 14, 4.6 }, { "L0Phone", 1.2, 1.6, 0, 4.6 } },
+	cabinets = { { "FilingCabinet", -1.4, 1.5 }, { "FilingCabinet", 1.4, 1.5 }, { "CardboardBox", -1.4, 1.5, 3, 4.6 }, { "L0Phone", 1.4, 1.85, 0, 4.6 } },
 	water = { { "L0Cooler", 0, 1.2 }, { "L0Bottle", 1.6, 1.4 }, { "L0Bottle", 2.2, 1.9 }, { "CardboardBox", -2.4, 1.5, 6 } },
 	lost = { { "L0Teddy", 0, 1.2, 25 }, { "L0Shoe", 1.8, 2.4, 140 } },
 	survey = { { "L0Tripod", 0, 2.4, 180 }, { "L0Backpack", 1.8, 1.2 }, { "L0Lantern", -1.6, 1 } },
@@ -142,6 +142,30 @@ local function terminal(api: Api, crt: BasePart)
 	prompt:SetAttribute("LoreLog", logId)
 	prompt.Parent = screen
 	screen.Parent = crt.Parent
+end
+
+-- Keep a different gap on each side of a seam. The two chunks independently
+-- compute complementary widths, so their sum is the same spacing as in a room.
+-- The seam's hash varies by scene and axis, leaving other kinds free to fill the edge.
+local SCENE_CHANNEL = { camp = 701, supplies = 702, desk = 703, hazard = 704, cabinets = 705,
+	water = 706, lost = 707, survey = 708, vending = 709, lockers = 710, lounge = 711, terminal = 712, cart = 713 }
+local function reserveScene(api: Api, name: string, spot: WallSpot, placed: { [string]: { Vector3 } }): boolean
+	local spacing = if name == "lost" then 54 else 22
+	local channel = SCENE_CHANNEL[name]
+	local function edgeWidth(boundary: number, axis: number): number
+		return spacing * (.15 + .7 * Hash.hash(api.seed, boundary, axis, channel))
+	end
+	local x, z = spot.x, spot.z
+	if x < edgeWidth(api.cx, 0) or Maze.CHUNK - x < spacing - edgeWidth(api.cx + 1, 0)
+		or z < edgeWidth(api.cz, 1) or Maze.CHUNK - z < spacing - edgeWidth(api.cz + 1, 1) then return false end
+	local pos = Vector3.new(x, 0, z)
+	local seen = placed[name] or {}
+	for _, other in seen do
+		if (pos - other).Magnitude < spacing then return false end
+	end
+	table.insert(seen, pos)
+	placed[name] = seen
+	return true
 end
 
 local function placeVignette(api: Api, name: string, s: WallSpot)
@@ -301,7 +325,7 @@ local function hubCamp(api: Api, c: Maze.Chunk, r: Maze.Room)
 	-- supplies around the column
 	for k, it in ipairs({ { "L0Table", px - 10, pz - 8, 0 }, { "L0Lantern", px - 11, pz - 8, 0, 3 }, { "L0Phone", px - 9, pz - 8.3, 0, 3 },
 		{ "L0PlainChair", px - 10, pz - 11, 180 }, { "AsylumCart", px + 8, pz - 9, 70 }, { "L0Bottle", px + 7.8, pz - 9, 0, 3.2 }, { "L0Bottle", px + 8.4, pz - 8.6, 0, 3.2 },
-		{ "CardboardBox", px - 4, pz - 6.5, 10 }, { "CardboardBox", px - 1.6, pz - 6.4, -8 }, { "CardboardBox", px - 2.8, pz - 6.4, 25, 2 } }) do
+		{ "CardboardBox", px - 4.2, pz - 7.3, 5 }, { "CardboardBox", px - .9, pz - 6, -6 }, { "CardboardBox", px - 4.2, pz - 7.3, 2, 2.01 } }) do
 		api.prop(it[1] :: string, it[2] :: number, it[3] :: number, it[4] :: number, it[5] :: number?)
 		if k == 2 then api.light(px - 11, 4.2, pz - 8, Color3.fromRGB(255, 170, 90), 1.6, 18) end
 	end
@@ -312,6 +336,7 @@ function Dressing.dress(api: Api, c: Maze.Chunk, skipRooms: { [number]: boolean 
 	local rng = Random.new(Hash.streamSeed(api.seed, 6, c.cx, c.cz)) -- dressing stream: tuning it never moves walls
 	local density = DENSITY[c.region] or .5
 	local mix = MIX[c.region] or MIX.backrooms
+	local scenes: { [string]: { Vector3 } } = {}
 	local stencilBudget = if c.region == "maze" then 1 else 3
 	local stTarget, stLabel = nearestStation(api.seed, c.cx, c.cz, 3)
 	local sectors = nearestSectors(api.seed, c.cx, c.cz, 3)
@@ -336,7 +361,7 @@ function Dressing.dress(api: Api, c: Maze.Chunk, skipRooms: { [number]: boolean 
 			table.insert(placed, s)
 			local name = pickWeighted(mix, rng:NextNumber())
 			if corridor and not SMALL[name] then name = pickWeighted(CORRIDOR_MIX, rng:NextNumber()) end
-			placeVignette(api, name, spots[k])
+			if reserveScene(api, name, s, scenes) then placeVignette(api, name, s) end
 		end
 		-- painted stencils: directions first, then lore
 		if stencilBudget > 0 and rng:NextNumber() < .35 then

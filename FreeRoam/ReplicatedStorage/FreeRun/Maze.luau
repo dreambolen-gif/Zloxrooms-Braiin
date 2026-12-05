@@ -21,13 +21,14 @@ export type Recipe = {
 	label: string, theme: string, max: number, corridor: number, void: number, loop: number, wide: number,
 	h: number, pillar: number, dead: number, hall: { number }?, hallH: number?, weight: number,
 	keep: number?, -- chance a fitting rect stops splitting; low = mostly 1-cell hallways (Level 0 travel), high = rooms
+	maxRoomArea: number?, -- area limit for rooms wider than a single-cell passage
 }
 
 -- theme = the client's ambience/tint key (office, mall, school, reservoir, relay).
 local RECIPES: { [string]: Recipe } = {
 	-- compact on purpose: rooms of 1-4 cells (12-48 studs), more corridors and solid blocks, so halls never feel empty
 	backrooms = { label = "Level 0", theme = "office", max = 3, corridor = .45, void = .12, loop = .2, wide = .1, h = 12, pillar = .6, dead = .12, weight = 70, keep = .18 },
-	maze = { label = "Maze Wing", theme = "office", max = 1, corridor = 0, void = 0, loop = .1, wide = 0, h = 11, pillar = 0, dead = .3, weight = 5 },
+	maze = { label = "Maze Wing", theme = "office", max = 5, maxRoomArea = 4, keep = .65, corridor = .55, void = 0, loop = .1, wide = 0, h = 11, pillar = 0, dead = .3, weight = 5 },
 	hub = { label = "Central Hub", theme = "mall", max = 3, corridor = .5, void = .15, loop = .35, wide = .1, h = 12, pillar = .2, dead = .05, hall = { 6, 5 }, hallH = 14, weight = 0, keep = .3 },
 	storage = { label = "Storage", theme = "relay", max = 3, corridor = .5, void = .25, loop = .25, wide = .1, h = 12, pillar = .1, dead = .35, hall = { 8, 6 }, hallH = 20, weight = 4 },
 	utilities = { label = "Utilities", theme = "relay", max = 3, corridor = .55, void = .25, loop = .25, wide = .05, h = 11, pillar = 0, dead = .3, hall = { 6, 4 }, hallH = 14, weight = 4 },
@@ -118,6 +119,9 @@ type Rect = { x: number, z: number, w: number, d: number }
 local function partition(rng: Random, rect: Rect, rc: Recipe, out: { Rect })
 	local w, d = rect.w, rect.d
 	local fits = w <= rc.max and d <= rc.max
+	if rc.maxRoomArea and math.min(w, d) > 1 then
+		fits = fits and w * d <= rc.maxRoomArea
+	end
 	-- small enough rooms stop at random (bigger ones less often), so sizes vary
 	if fits and (w * d <= 2 or rng:NextNumber() < (rc.keep or .35 + 1 / (w * d))) then
 		table.insert(out, rect)
@@ -177,7 +181,9 @@ local function generate(seed: number, cx: number, cz: number): Chunk
 		local roll = rng:NextNumber()
 		if id == hallId then h = rc.hallH :: number
 		elseif region == "backrooms" and roll < .1 then h = 10 -- cramped
-		elseif region == "backrooms" and roll < .18 and r.w * r.d >= 6 then h = 20 end -- tall
+		elseif region == "backrooms" and roll < .18 and r.w * r.d >= 6 then h = 20
+		elseif region == "maze" and math.max(r.w, r.d) >= 3 and roll < .30 then h = 10
+		elseif region == "maze" and r.w == 2 and r.d == 2 and roll < .45 then h = 14 end
 		local void = id ~= hallId and r.w * r.d <= 12 and rng:NextNumber() < rc.void
 		rooms[id] = { id = id, x = r.x, z = r.z, w = r.w, d = r.d, h = h, void = void, kind = if id == hallId then region .. "_hall" else nil }
 		for i = r.x, r.x + r.w - 1 do

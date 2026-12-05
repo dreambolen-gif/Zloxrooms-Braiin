@@ -187,7 +187,11 @@ function Tests.clipping(): (number, { string })
 	local kit = game:GetService("ServerStorage"):FindFirstChild("FreeRunPropKit")
 	if not kit then return 0, { "no FreeRunPropKit" } end
 	local propNames, fixtures = {}, { L0CeilingGrid = true, L0Fixture = true, L0Baseboard = true, L0Vent = true, WallCap = true } -- WallCap hugs wall ends by design
-	for _, d in ipairs(kit:GetDescendants()) do if d:IsA("BasePart") and not fixtures[d.Name] then propNames[d.Name] = true end end
+	for _, d in ipairs(kit:GetDescendants()) do
+		if not d:IsA("BasePart") then continue end
+		if d.Name:match("^L0Acoustic[1-4]x[1-4]$") then fixtures[d.Name] = true end
+		if not fixtures[d.Name] then propNames[d.Name] = true end
+	end
 	local function label(x: BasePart): string
 		local m = x.Parent
 		return if m and m:IsA("Model") and kit:FindFirstChild(m.Name, true) then m.Name else x.Name
@@ -196,7 +200,7 @@ function Tests.clipping(): (number, { string })
 	local folder = Instance.new("Folder")
 	folder.Name = "FreeRunClipTest"
 	folder.Parent = workspace -- spatial queries only see parts in the workspace
-	local hits, built = {}, 0
+	local hits, samples, built = {}, {}, 0
 	for _, seed in ipairs(Tests.SEEDS) do
 		for cx = -2, 2 do
 			for cz = -2, 2 do
@@ -210,11 +214,28 @@ function Tests.clipping(): (number, { string })
 				params.FilterDescendantsInstances = { m }
 				for _, x in ipairs(m:GetDescendants()) do
 					if not (x:IsA("BasePart") and propNames[x.Name]) then continue end
+					local exact: { BasePart }? = nil
 					for _, o in ipairs(workspace:GetPartBoundsInBox(x.CFrame, x.Size * .85, params)) do
-						if o == x or o.Parent == x.Parent or o.Transparency >= 1 or o.Name == "Floor" or o.Name == "Ceiling" or fixtures[o.Name] or o.Name == "LightPanel" or o.Name == "DeadPanel" then continue end
+						-- Parts of one imported prop can overlap. Direct children of the
+						-- chunk, however, are separate placed props (including the rally chairs).
+						if o == x or (o.Parent == x.Parent and x.Parent ~= m) or o.Transparency >= 1 or o.Name == "Floor" or fixtures[o.Name] or o.Name == "LightPanel" or o.Name == "DeadPanel" then continue end
+						if o.Name == "Ceiling" then
+							local kind = label(x)
+							-- Recessed fixtures and damaged-tile kits are fitted into the slab.
+							if kind == "L0TrofferPair" or kind == "L0Troffer" or kind == "L0CeilingHole" or kind == "L0HangingTile" then continue end
+							exact = exact or workspace:GetPartsInPart(x, params)
+							if not table.find(exact, o) then continue end
+						end
+						if o.Parent == m and x.Parent == m then
+							-- A slatted frame or rim has empty space inside its bounds.
+							-- Test the actual collision geometry once a broad hit is found.
+							exact = exact or workspace:GetPartsInPart(x, params)
+							if not table.find(exact, o) then continue end
+						end
 						if stacked[label(x) .. "|" .. label(o)] then continue end
 						local k = tostring(region) .. ": " .. label(x) .. " in " .. (if propNames[o.Name] then label(o) else o.Name)
 						hits[k] = (hits[k] or 0) + 1
+						samples[k] = samples[k] or ("seed %d %s @ %s; %s @ %s"):format(seed, x:GetFullName(), tostring(x.Position), o:GetFullName(), tostring(o.Position))
 					end
 				end
 				m:Destroy()
@@ -224,9 +245,87 @@ function Tests.clipping(): (number, { string })
 	end
 	folder:Destroy()
 	local out = {}
-	for k, n in pairs(hits) do table.insert(out, k .. " x" .. n) end
+	for k, n in pairs(hits) do table.insert(out, k .. " x" .. n .. " " .. (samples[k] or "")) end
 	table.sort(out)
 	return built, out
+end
+
+local function checkCeilingPanels(m: Model, issues: { string })
+	local ceilings: { BasePart } = {}
+	local panels: { BasePart } = {}
+	for _, p in m:GetChildren() do
+		if not p:IsA("BasePart") then continue end
+		if p.Name == "Ceiling" then table.insert(ceilings, p) end
+		if p.Name == "L0CeilingGrid" or p.Name:match("^L0Acoustic[1-4]x[1-4]$") then table.insert(panels, p) end
+	end
+	if m:GetAttribute("Region") == "hub" and #panels == 0 then table.insert(issues, m.Name .. ": hub has no acoustic grid") end
+	for _, sheet in panels do
+		if sheet.Name == "L0CeilingGrid" then
+			if math.abs(sheet.Size.X / 24 - 2) > .01 or math.abs(sheet.Size.Y / 24 - 2) > .01 then
+				table.insert(issues, m.Name .. ": stretched stock grid at " .. tostring(sheet.Position))
+			end
+			continue
+		end
+		local w, d = sheet.Name:match("^L0Acoustic(%d)x(%d)$")
+		if math.abs(sheet.Size.X - (tonumber(w) :: number) * Maze.CELL) > .02 or math.abs(sheet.Size.Z - (tonumber(d) :: number) * Maze.CELL) > .02 then
+			table.insert(issues, m.Name .. ": wrong metric panel pitch for " .. sheet.Name)
+		end
+		local spans = 0
+		for _, slab in ceilings do
+			local delta = sheet.Position - slab.Position
+			if math.abs(delta.X) + sheet.Size.X / 2 <= slab.Size.X / 2 + .02 and math.abs(delta.Z) + sheet.Size.Z / 2 <= slab.Size.Z / 2 + .02
+				and math.abs(delta.Y + (sheet.Size.Y + slab.Size.Y) / 2 + .005) < .02 then spans += 1 end
+		end
+		if spans ~= 1 then table.insert(issues, m.Name .. ": misplaced acoustic panel at " .. tostring(sheet.Position)) end
+	end
+end
+
+-- Audit regressions. Use built assets and absolute positions, including pairs
+-- straddling a chunk boundary. Elevated ward bears are a separate bed detail.
+function Tests.placement(): { string }
+	local Builder = require(script.Parent.Builder)
+	local issues = {}
+	local positions: { Vector3 } = {}
+	for _, key in { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { 7, 3 }, { 6, 3 }, { 7, 2 }, { 6, 2 } } do
+		local m = Builder.buildChunk(1847, key[1], key[2], { relays = {}, revealed = {} })
+		checkCeilingPanels(m, issues)
+		if key[1] == 0 and key[2] == 0 then
+			local station = m:GetAttribute("StationPos") :: Vector3
+			local anchor = Vector3.new(station.X - 5, 0, station.Z - 9)
+			local top: BasePart? = nil
+			local chairs: { BasePart } = {}
+			for _, p in m:GetChildren() do
+				if not p:IsA("BasePart") then continue end
+				local delta = Vector3.new(p.Position.X, 0, p.Position.Z) - anchor
+				if p.Name == "L0Table" and delta.Magnitude < .1 then top = p end
+				if p.Name == "L0PlainChair" and delta.Magnitude < 6 then table.insert(chairs, p) end
+			end
+			if not top or #chairs ~= 2 then
+				table.insert(issues, "seed 1847: rally table or either chair missing")
+			else
+				for _, chair in chairs do
+					local centerDistance = math.abs(chair.Position.X - top.Position.X)
+					local gap = centerDistance - (top.Size.X + chair.Size.Z) / 2
+					if gap < .15 then table.insert(issues, ("seed 1847: rally chair at %s, table gap %.2f"):format(tostring(chair.Position), gap)) end
+				end
+			end
+		end
+		for _, p in m:GetChildren() do
+			if p:IsA("BasePart") and p.Name == "L0Teddy" and p.Position.Y < 2 then
+				for _, other in positions do
+					-- Each bear stands 1.2 studs from its reserved wall anchor.
+					if (p.Position - other).Magnitude < 51.5 then
+						table.insert(issues, ("seed 1847: repeated floor bears at %s and %s"):format(tostring(p.Position), tostring(other)))
+					end
+				end
+				table.insert(positions, p.Position)
+			end
+		end
+		m:Destroy()
+		task.wait()
+	end
+	if #positions == 0 then table.insert(issues, "seed 1847: no surviving teddy-and-shoe scene in sampled chunks") end
+	return issues
 end
 
 function Tests.all(): string
@@ -246,6 +345,7 @@ function Tests.all(): string
 	section(("connectivity (%d cells, %.1f loops per chunk)"):format(cells, loops / chunks), all)
 	if loops / chunks < 1 then table.insert(lines, "  too few loops") end
 	section("regions", Tests.regions())
+	section("placement", Tests.placement())
 	local b = Tests.buildSmoke()
 	table.insert(lines, "build: " .. table.remove(b, 1))
 	for _, x in ipairs(b) do table.insert(lines, "  " .. x) end

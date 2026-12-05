@@ -30,7 +30,7 @@ local PALETTES: { [string]: Palette } = {
 	-- hub: stained yellow concrete and polished floor (base-camp reference), warm light
 	mall = { wall = Color3.fromRGB(184, 160, 96), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(132, 112, 78),
 		floorMat = Enum.Material.SmoothPlastic, ceiling = Color3.fromRGB(206, 196, 160), ceilTex = Config.Assets.CeilingTile, grid = true,
-		light = Color3.fromRGB(255, 226, 170), trim = Color3.fromRGB(96, 80, 50), accent = Color3.fromRGB(230, 190, 90) },
+		light = Color3.fromRGB(255, 239, 213), trim = Color3.fromRGB(96, 80, 50), accent = Color3.fromRGB(230, 190, 90) },
 	school = { wall = Color3.fromRGB(198, 200, 176), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(190, 190, 178),
 		floorMat = Enum.Material.CeramicTiles, ceiling = Color3.fromRGB(220, 222, 214), ceilTex = Config.Assets.CeilingTile, grid = true,
 		light = Color3.fromRGB(255, 236, 205), trim = Color3.fromRGB(120, 140, 110), accent = Color3.fromRGB(150, 180, 120) },
@@ -283,9 +283,28 @@ local function buildWalls(ctx: Ctx, c: Maze.Chunk, west: Maze.Chunk, south: Maze
 end
 
 ---------------------------------------------------------------- ceilings + lights
+-- Metric panels come from one Blender export. Require the whole family before
+-- using it so every rectangle in a streamed chunk gets the same seam and lens scale.
+local function acousticPanels(): { [string]: BasePart }?
+	propKit = propKit or ServerStorage:FindFirstChild("FreeRunPropKit")
+	local first = propKit and propKit:FindFirstChild("L0Acoustic1x1", true)
+	if not first or not first:IsA("BasePart") or not first.Parent then return nil end
+	local panels: { [string]: BasePart } = {}
+	for w = 1, 4 do
+		for d = 1, 4 do
+			local id = ("%dx%d"):format(w, d)
+			local template = first.Parent:FindFirstChild("L0Acoustic" .. id)
+			if not template or not template:IsA("BasePart") then return nil end
+			panels[id] = template
+		end
+	end
+	return panels
+end
+
 -- Greedy rectangles of walkable cells with equal ceiling height: few big ceiling parts per chunk.
 local function buildCeilings(ctx: Ctx, c: Maze.Chunk)
 	local used: { [number]: boolean } = {}
+	local panels = if ctx.pal.grid then acousticPanels() else nil
 	local function hAt(i: number, j: number): number
 		local r = c.rooms[c.cell[Maze.idx(i, j)]]
 		return if r.void then 0 else r.h
@@ -307,21 +326,37 @@ local function buildCeilings(ctx: Ctx, c: Maze.Chunk)
 			local sx, sz = (i1 - i + 1) * CELL, (j1 - j + 1) * CELL
 			local ceil = part(ctx, Vector3.new(sx, 1, sz), Vector3.new(i * CELL + sx / 2, h + .5, j * CELL + sz / 2), ctx.pal.ceiling)
 			ceil.Name = "Ceiling"
-			if ctx.pal.grid then
-				-- Level 0 T-grid mesh = 6 x 6 tiles; about 36 studs per mesh -> 6-stud tiles, 2 per cell
-				local nx, nz = math.max(1, math.round(sx / 36)), math.max(1, math.round(sz / 36))
-				local gx, gz = sx / nx, sz / nz
-				for a = 0, nx - 1 do
-					for b = 0, nz - 1 do
-						kitMesh(ctx, "L0CeilingGrid", CFrame.fromMatrix(Vector3.new(i * CELL + (a + .5) * gx, h - .04, j * CELL + (b + .5) * gz), -Vector3.xAxis, Vector3.zAxis, Vector3.yAxis), Vector3.new(gx, gz, .075))
+			if panels then
+				for x = i, i1, 4 do
+					for z = j, j1, 4 do
+						local w, d = math.min(4, i1 - x + 1), math.min(4, j1 - z + 1)
+						local sheet = panels[("%dx%d"):format(w, d)]:Clone()
+						sheet.Anchored, sheet.CanCollide, sheet.CanQuery, sheet.CanTouch, sheet.CastShadow = true, false, false, false, false
+						sheet.CFrame = CFrame.new(ctx.origin + Vector3.new((x + w / 2) * CELL, h - sheet.Size.Y / 2 - .005, (z + d / 2) * CELL))
+						sheet.Parent = ctx.model
 					end
 				end
-				if ctx.pal.ceilTex then
-					local t = Instance.new("Texture")
-					t.Texture, t.Face, t.Color3 = ctx.pal.ceilTex, Enum.NormalId.Bottom, ctx.pal.ceiling
-					t.StudsPerTileU, t.StudsPerTileV = gx / 6, gz / 6
-					t.Parent = ceil
-				end
+			elseif ctx.pal.grid and ctx.pal.ceilTex then
+				local t = Instance.new("Texture")
+				t.Texture, t.Face, t.Color3 = ctx.pal.ceilTex, Enum.NormalId.Bottom, ctx.pal.ceiling
+				t.StudsPerTileU, t.StudsPerTileV = 8, 8 -- four square bays per texture repeat
+				t.Parent = ceil
+			end
+		end
+	end
+	if panels or not ctx.pal.grid then return end
+	-- The Blender sheet contains 24 x 24 bays. Keep its physical pitch constant
+	-- across halls. At height steps, lower slabs conceal the upper grid.
+	local span = 4 * CELL
+	for i = 0, N - 1, 4 do
+		for j = 0, N - 1, 4 do
+			local h = 0
+			for x = i, i + 3 do
+				for z = j, j + 3 do h = math.max(h, hAt(x, z)) end
+			end
+			if h > 0 then
+				local center = Vector3.new((i + 2) * CELL, h - .04, (j + 2) * CELL)
+				kitMesh(ctx, "L0CeilingGrid", CFrame.fromMatrix(center, -Vector3.xAxis, Vector3.zAxis, Vector3.yAxis), Vector3.new(span, span, .075))
 			end
 		end
 	end
@@ -385,9 +420,13 @@ local function station(ctx: Ctx, c: Maze.Chunk)
 	local xa, za, xb, zb = roomBounds(r)
 	local cx, cz = (xa + xb) / 2, (za + zb) / 2
 	local label = if c.region == "hub" then "CENTRAL HUB" else ("WAYPOINT %d.%d"):format(c.cx, c.cz)
-	prop(ctx, "L0Table", cx - 8, cz - 6, 0)
-	prop(ctx, "L0PlainChair", cx - 11.4, cz - 6, 90)
-	prop(ctx, "L0PlainChair", cx - 4.6, cz - 6, -90)
+	-- Outside the hub, a waypoint can be just two cells wide. Fit the complete
+	-- table and chairs inside its wall faces, with room for the chair backs.
+	local tableX = math.clamp(cx - 8, xa + 5.9, xb - 5.9)
+	local tableZ = math.clamp(cz - 6, za + 2.6, zb - 2.6)
+	prop(ctx, "L0Table", tableX, tableZ, 0)
+	prop(ctx, "L0PlainChair", tableX - 4.25, tableZ, -90)
+	prop(ctx, "L0PlainChair", tableX + 4.25, tableZ, 90)
 	local pole = part(ctx, Vector3.new(1, 10, 1), Vector3.new(cx, 5, cz), Color3.fromRGB(40, 50, 46), Enum.Material.Metal)
 	pole.Name = "RallyPole"
 	local lamp = pointLight(ctx, cx, 10.2, cz, Config.Colors.Green, .5, 10, 2.2) -- a cue, not the room light
@@ -399,7 +438,10 @@ local function station(ctx: Ctx, c: Maze.Chunk)
 	local screen = part(ctx, Vector3.new(1.9, 1.4, .05), Vector3.new(cx + 6, top, cz - (if crt then crt.Size.Z / 2 - .1 else 1.2)), Config.Colors.Background, Enum.Material.Neon, { CanCollide = false, Transparency = .15 })
 	sign(screen, Enum.NormalId.Front, label, Config.Colors.Green)
 	if r.w >= 3 and r.d >= 3 then
-		prop(ctx, "FilingCabinet", cx + 9, cz + 8, 180)
+		-- The hub map camp has a second table at (+8,+10). Keep the cabinet
+		-- beside its own survey desk so it cannot cut into that tabletop.
+		if c.region == "hub" then prop(ctx, "FilingCabinet", cx + 12, cz, 180)
+		else prop(ctx, "FilingCabinet", cx + 9, cz + 8, 180) end
 		prop(ctx, "L0Cooler", cx - 10, cz + 8, 180)
 	end
 	ctx.model:SetAttribute("Station", label)
@@ -453,12 +495,17 @@ local function dorm(ctx: Ctx, c: Maze.Chunk, r: Maze.Room)
 			for k = -1, 1, 2 do
 				if (i == r.x and k < 0) or (i == r.x + r.w - 1 and k > 0) then continue end -- corner cells: keep the end walls' lockers and doors clear
 				local bx = (i + .5) * CELL + k * 3.2
-				prop(ctx, "AsylumBed", bx, side[2], side[3])
+				local bed = prop(ctx, "AsylumBed", bx, side[2], side[3])
 				local roll = decor(ctx, i * 7 + k + side[3] + r.id * 97)
-				if roll < .3 then
-					prop(ctx, "L0Teddy", bx, side[2] + (if side[3] == 0 then -2.6 else 2.6), side[3] + 180, 1.9) -- on the pillow, facing the room
-				elseif roll < .45 then
-					prop(ctx, "CardboardBox", bx, side[2] + (if side[3] == 0 then 5.2 else -5.2), roll * 300) -- footlocker
+				if roll < .3 and bed then
+					local socket = bed:FindFirstChild("TeddySupport")
+					local perch = if socket and socket:IsA("Attachment") then socket.WorldPosition - ctx.origin
+						else Vector3.new(bx, 1.9, side[2] + (if side[3] == 0 then -2.6 else 2.6))
+					prop(ctx, "L0Teddy", perch.X, perch.Z, side[3] + 180, perch.Y)
+				elseif roll < .45 and (r.d >= 3 or side[3] == 0) then
+					-- A square footlocker clears the frame. Keep the opposing side of
+					-- a two-cell dorm aisle open for players passing one another.
+					prop(ctx, "CardboardBox", bx, side[2] + (if side[3] == 0 then 5.45 else -5.45), side[3])
 				end
 			end
 		end
@@ -481,8 +528,8 @@ local function office(ctx: Ctx, r: Maze.Room)
 			local roll = decor(ctx, 5000 + i * N + j)
 			local rot = if roll < .5 then 0 else 180
 			local dir = if rot == 0 then -1 else 1 -- desk front (drawers, screen) faces -Z at rot 0
-			prop(ctx, "Desk", x, z, rot)
-			prop(ctx, "CRT", x - 1, z, rot, 3.1)
+			local desk = prop(ctx, "Desk", x, z, rot)
+			if desk then prop(ctx, "CRT", x - 1, z, rot, desk.Position.Y + desk.Size.Y / 2) end
 			prop(ctx, "L0PlainChair", x + .4 + roll, z + dir * 3.2, rot + 180 + (roll - .5) * 50)
 			if roll > .75 then prop(ctx, "FilingCabinet", x + 4.2, z, rot) end
 		end
@@ -503,7 +550,7 @@ local function hall(ctx: Ctx, c: Maze.Chunk, r: Maze.Room)
 		local w = part(ctx, Vector3.new(xb - xa - 24, .4, zb - za - 24), Vector3.new(cx, .15, cz), Color3.fromRGB(38, 88, 94), Enum.Material.Glass,
 			{ Transparency = .3, Reflectance = .15, CanCollide = false, CanQuery = false })
 		w.Name = "Water"
-		pointLight(ctx, cx, 3, cz, Color3.fromRGB(90, 200, 220), 1.2, 40)
+		pointLight(ctx, cx, 3, cz, Color3.fromRGB(153, 193, 194), .55, 17)
 		if hasKit("FiltrationTank") then
 			-- tank rows on the two long margins around the basin, a pump between every other pair, a header pipe over each row
 			for _, z in ipairs({ za + 6, zb - 6 }) do
@@ -603,13 +650,15 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 		if (c.region == "utilities" or c.region == "maintenance") and (r.w == 1 or r.d == 1) and not isHall(r) and hasKit("PipeRun") then
 			-- service corridors carry a pipe pair along the ceiling, offset to one side
 			local xa, za, xb, zb = roomBounds(r)
-			-- segments stop 1 stud short of the end walls (wall decor lives there); 1-cell stubs get none
+			-- Centre the full-size pipe modules between two six-stud maintenance
+			-- clearances. Joining flanges meet end-to-end instead of telescoping.
 			local a, b = if r.w == 1 then za else xa, if r.w == 1 then zb else xb
 			local n = math.floor((b - a) / 12 + .5)
-			for k = 0, if n >= 2 then n - 1 else -1 do
-				local m = a + 6 + k * 12 + (if k == 0 then 1 elseif k == n - 1 then -1 else 0)
-				if r.w == 1 then prop(ctx, "PipeRun", xa + 3, m, 90, r.h - 1.6); prop(ctx, "PipeRun", xa + 5.2, m, 90, r.h - 2.4)
-				else prop(ctx, "PipeRun", m, za + 3, 0, r.h - 1.6); prop(ctx, "PipeRun", m, za + 5.2, 0, r.h - 2.4) end
+			for k = 1, n - 1 do
+				local m = a + k * 12
+				-- These Blender hangers extend 1.95 studs above the pipe axis.
+				if r.w == 1 then prop(ctx, "PipeRun", xa + 3, m, 90, r.h - 1.96); prop(ctx, "PipeRun", xa + 5.2, m, 90, r.h - 1.96)
+				else prop(ctx, "PipeRun", m, za + 3, 0, r.h - 1.96); prop(ctx, "PipeRun", m, za + 5.2, 0, r.h - 1.96) end
 			end
 		end
 		if isHall(r) then hall(ctx, c, r); if c.region == "filtration" then sectorRooms[r.id] = true end -- tank rows fill the hall

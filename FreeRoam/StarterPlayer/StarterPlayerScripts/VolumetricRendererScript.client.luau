@@ -8,12 +8,19 @@
 local Volumetrics = require(script.Volumetrics)
 
 local RunService = game:GetService("RunService")
+local input = game:GetService("UserInputService")
+local touchOnly = input.TouchEnabled and not input.KeyboardEnabled
+
+local function layerCount(requested: number): number
+	return if touchOnly then math.min(requested, 6) else requested
+end
 
 local camera = workspace.CurrentCamera
 
-local volumetric = Volumetrics.new(camera, script:GetAttribute("Layers"), script:GetAttribute("Spacing"), Volumetrics.Enum[script:GetAttribute("RenderMethod")])
+local volumetric = Volumetrics.new(camera, layerCount(script:GetAttribute("Layers")), script:GetAttribute("Spacing"), Volumetrics.Enum[script:GetAttribute("RenderMethod")])
 volumetric.Visible = script:GetAttribute("Visible")
 volumetric.Transparency = script:GetAttribute("Transparency")
+volumetric.LightEmission = script:GetAttribute("LightEmission") or volumetric.LightEmission
 volumetric:RenderVolumetrics()
 
 script.AttributeChanged:Connect(function(attribute: string)
@@ -24,7 +31,7 @@ script.AttributeChanged:Connect(function(attribute: string)
 	end
 
 	if attribute == "Layers" then
-		volumetric.Depth = num
+		volumetric.Depth = layerCount(num)
 		volumetric:RenderVolumetrics()
 	end
 	if attribute == "Spacing" then
@@ -50,5 +57,5 @@ script:GetAttributeChangedSignal("RenderMethod"):Connect(function()
 end)
 
 RunService.RenderStepped:Connect(function(delta: number)
-	volumetric:UpdateVolumetrics(delta)
+	if volumetric.Visible then volumetric:UpdateVolumetrics(delta) end
 end)
