@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZloxRooms Brain Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a living reference for the game's builder
+   IDEA the Site-0 dispatch terminal's neural map: every place, system, entity and secret wired together
+   PICTURE a full-screen force network; place hubs glow, signals run along the selected node's wires
+   COLOUR terminal black-green ground from the game's own UI; one colour per cluster (wallpaper yellow, market orange, terminal green...)
+   TYPE Chakra Petch for names, IBM Plex Sans for reading
+   LAYOUT laptop: bar on top, network left, dossier panel right; phone: network then dossier */
+:root{color-scheme:dark;--bg:#050d0b;--panel:#0b1714;--line:#1c2d28;--ink:#e6f5ec;--dim:#8fa89c;--acc:#b2ffd0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px max(16px,2vw);border-bottom:1px solid var(--line)}
+h1{font:600 clamp(22px,2.4vw,32px)/1.05 "Chakra Petch",sans-serif;margin:0;letter-spacing:-.01em;color:var(--acc)}
+.count{color:var(--dim);font-size:14px;white-space:nowrap}
+#q{font:16px "IBM Plex Sans",sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:min(280px,100%);min-height:44px}
+#q:focus,button:focus-visible,.node:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.chip{font:14px "IBM Plex Sans",sans-serif;display:inline-flex;align-items:center;gap:7px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=false]{opacity:.38}
+.chip:hover{border-color:var(--c)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.fig{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#0c201b 0%,var(--bg) 70%)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.fig .hint{position:absolute;left:14px;bottom:10px;font-size:13px;color:var(--dim);pointer-events:none}
+.node{cursor:pointer}
+.node text{font:13px "IBM Plex Sans",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;pointer-events:none;opacity:0}
+.node.big text{font:600 15px "Chakra Petch",sans-serif;opacity:1}
+.node.lab text{opacity:1}
+.node.dim{opacity:.12}
+line.dim{opacity:.04}
+line.hot{stroke-opacity:.9;stroke-width:1.6}
+.node.sel .core{stroke:#fff;stroke-width:2.5}
+aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:18px 18px 28px}
+.tag{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--dim)}
+.tag i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+aside h2{font:600 26px/1.1 "Chakra Petch",sans-serif;margin:6px 0 10px;letter-spacing:-.01em}
+aside p{margin:0 0 14px;color:#cfe3d8}
+aside h3{font-size:14px;font-weight:600;color:var(--dim);margin:18px 0 6px}
+.links{list-style:none;margin:0;padding:0}
+.links button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:12px minmax(0,1fr);gap:2px 10px;width:100%;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
+.links button:hover,.links button:focus-visible{background:#10221d}
+.links i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px}
+.links small{grid-column:2;color:var(--dim);font-size:13px}
+.note{font-size:13px;color:var(--dim);margin-top:22px}
+@media(max-width:760px){body{overflow:auto;display:block}main{display:block}.fig{height:62svh}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ZloxRooms brain map</h1>
+  <span class="count" id="count"></span>
+  <input id="q" type="search" placeholder="Find: Waiter, relay, 03:14..." aria-label="Find a node" list="names">
+  <datalist id="names"></datalist>
+  <div class="chips" id="chips" role="group" aria-label="Show clusters"></div>
+</header>
+<main>
+  <div class="fig" id="fig"><svg id="s" role="img" aria-label="Network of ZloxRooms places, systems, entities, lore and scripts"></svg><span class="hint">Drag, scroll or pinch to move · click a node</span></div>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const G={core:["Game","#ffffff"],lobby:["Lobby","#b2ffd0"],l0:["Level 0","#e3c95f"],l1:["Level 1","#ff8a5c"],lq:["Level ???","#8b93a1"],fr:["Free Roam","#4fd1ff"],entity:["Entities","#ff4d6d"],lore:["Lore","#b99cff"],net:["Teleports & data","#9db4ff"],kit:["Assets & kits","#d8c3a0"],issue:["Known issues","#ffb020"]};
+// [id, label, cluster, kind, description]
+const N=[
+["game","ZloxRooms","core","Game","Site-0 horror game. Universe 5501944696: Lobby, Level 0, Level 1, Level ??? and the Free Roam add-on."],
+["movement","Shared movement","core","System","Walk 12, sprint 24, stamina 10 s, refill 9 s. Used by Level 0 and Free Roam."],
+["lobby","Lobby: Dispatch Hall","lobby","Place","Place 15911671174. Players form expedition crews here, then deploy from a reserved observation room."],
+["lb_hall","Dispatch Hall","lobby","Area","Public mode. Arrival corridor, 4 terminals, a 4-sided expedition board, 2 wall terminals, specimen chamber window, security station, records archive."],
+["lb_room","Observation Room","lobby","Area","Reserved-server mode where a formed crew waits and launches."],
+["lb_intro","Intro sequence","lobby","System","About 20 s, first join only, skippable."],
+["lb_term","Terminal menu","lobby","UI","Dispatch, Party console, FREE ROAM, Exit (LOG OFF, STEP AWAY)."],
+["lb_dispatch","Dispatch","lobby","UI","Active Expeditions, Form New Expedition, Level Dossiers, Incident Archive (6 files)."],
+["lb_party","Party system","lobby","System","Crew 1-8 (default 4). OPEN / FRIENDS / CLOSED. Leader sets destination, limit, access, handover. All READY, then a 10 s countdown. Reconnect within 5 min."],
+["lb_frmenu","FREE ROAM section","lobby","UI","Its own menu section with a description of the mode. Uses the party system but sits apart: FORM FREE ROAM CREW & DEPLOY."],
+["lb_banner","Rejoin banner","lobby","UI","SIGNAL LOST: EXPEDITION X. Your route is still open. REJOIN button."],
+["lb_board","Expedition board","lobby","Area","Four-sided board listing active expeditions."],
+["lb_specimen","Specimen Chamber 0-A","lobby","Area","A sealed piece of Level 0 behind glass in the hall."],
+["lb_archive","Records archive","lobby","Area","Incident files and dossiers."],
+["lb_config","Lobby.Config","lobby","Script","ReplicatedStorage. Destinations, Config.FreeRoam, ExpeditionMap, rejoin seconds."],
+["lb_terminals","Lobby.Terminals","lobby","Script","ReplicatedStorage. Draws every terminal page, cards, overlays and the rejoin banner."],
+["lb_server","LobbyServer","lobby","Script","ServerScriptService. Action handlers, party rules, listings, launches, rejoin."],
+["lb_client","LobbyClient","lobby","Script","StarterPlayerScripts. Listings and the expedition state on screen."],
+["lb_sounds","Lobby.Sounds","lobby","Script","Lobby sound IDs."],
+["l0","Level 0","l0","Place","Place 15911693431. The Building Remembers. Teaches survival, runs 12-20 min."],
+["l0_code","Maintenance code","l0","Objective","Find it on terminals or by phone."],
+["l0_breaker","Main breaker","l0","Objective","Exits stay sealed until it is thrown."],
+["l0_exits","Three EXIT doors","l0","Objective","One is real. Clues: a knock answer, the Maintenance board, a terminal file, a sign that pulses in blackouts."],
+["l0_motor","Release motor","l0","Objective","Runs 30 s, heard 520 studs away, draws Scrap."],
+["l0_tape","Tape stop","l0","Objective","Step into the dark doorway; 3 s tape stop, then Level 1."],
+["l0_lives","Lives","l0","System","8 max, earn one per 3 escapes (once per 3 min). Game over: TAPE ENDED, restart after 12 s."],
+["l0_sanity","Shared sanity","l0","System","Crew sanity drains from 100 to 0."],
+["l0_maint","Maintenance","l0","Area","Holds the Maintenance board clue."],
+["l0_weeping","Weeping Rooms","l0","Area","Level 0 area."],
+["l0_tree","Holiday tree room","l0","Area","Built from the XmasRoom kit."],
+["l0_asylum","Asylum Ward","l0","Area","Built from the Asylum kit."],
+["l0_break","Break Room","l0","Area","Modeled in Blender (build_level0_break_room.py)."],
+["l0_angel","Weeping Angel route","l0","Area","Level 0 route."],
+["l0_light","Level 0 lighting","l0","System","Brightness 3.89, ambient 59/57/47, exposure -0.52."],
+["l0_scrapai","ScrapMonsterAI","l0","Script","ServerScriptService; config in ReplicatedStorage.ScrapMonster.Config."],
+["l0_livessvc","LivesService","l0","Script","Tracks lives; also in Level 1."],
+["l0_world","Level0World","l0","Script","Modules: PropKit, Placement, Dressing, Vignettes, Interactables, Anomalies."],
+["l0_director","Level0Director","l0","Script","Run flow and the teleport to Level 1."],
+["l0_mimanim","MimicZombieAnims","l0","Script","R6, 5 clips."],
+["l1","Level 1: The Market","l1","Place","Place 15911804376. A story trap inside a supermarket."],
+["l1_story","Story phases","l1","System","Start, MetHost, Warned, Confronted, NoteRead, Cutscene (~21 s), Chase."],
+["l1_noob","Sad noob","l1","Character","Warns the crew about the host."],
+["l1_vend","Vending machine","l1","Objective","The real exit. A glowing note leads here; it swallows the players."],
+["l1_chase","Tunnel chase","l1","Objective","About 1 min, first person, through the plumbing tunnel to a door."],
+["l1_market","Market floor","l1","Area","Aisles, 11 freezers, registers with receipts, 6 carts, break room, Breaker C."],
+["l1_loop","Looping exits","l1","System","Exit doors lead back to aisle 1."],
+["l1_security","Security room","l1","Area","Behind a keycard. 5 hide spots, 8 camera feeds."],
+["l1_docs","Discoveries","l1","System","18 documents and a DISCOVERIES counter."],
+["l1_events","Market events","l1","System","Register ringing, power failure, falling products, freezer knocking, breathing PA, Aisle 13 (very rare)."],
+["l1_todo","Not built yet","l1","Backlog","Conveyor, shelf pickup, journal, NPC walking, saved discoveries."],
+["l1_storydir","StoryDirector","l1","Script","Server story flow."],
+["l1_storyclient","StoryClient","l1","Script","Client side of the story."],
+["l1_creature","Story.Creature","l1","Script","The transformed host."],
+["l1_chasesc","Story.Chase","l1","Script","Tunnel chase logic."],
+["l1_vhs","VHSCamera","l1","Script","Camera look."],
+["l1_intro","IntroScreen","l1","Script","Level intro card."],
+["l1_data","Market.Data","l1","Script","ReplicatedStorage data, documents."],
+["lq","Level ???","lq","Place","Place 15940098142. Comes after Level 1. Not inspected yet."],
+["fr","Free Roam: Free Run Unlimited","fr","Place","Place 70651096295101. Endless seeded Backrooms for crews up to 8, no exit, no clock."],
+["fr_maze","Maze generator","fr","System","Chunks of 16x16 cells (192 studs), 12-stud cells. Mostly hallways and small rooms; sectors appear suddenly."],
+["fr_stream","Chunk streaming","fr","System","Loads chunks within 2 of each player."],
+["fr_hub","Hub sector","fr","Sector","Thick columns, signs, safe rooms."],
+["fr_storage","Storage sector","fr","Sector","Rack rows (Kostco kit)."],
+["fr_utilities","Utilities sector","fr","Sector","Pipes and breaker panels; the relay lives here."],
+["fr_filtration","Filtration sector","fr","Sector","Tank hall, tiled walls."],
+["fr_maintenance","Maintenance sector","fr","Sector","Grates, exposed concrete, shutters."],
+["fr_residential","Residential sector","fr","Sector","Dorm rooms; safe rooms."],
+["fr_service","Service sector","fr","Sector","Service corridors."],
+["fr_mazewing","Maze Wing","fr","Sector","A tight braided maze with loops."],
+["fr_director","Director","fr","System","Pacing: quiet, unease, threat, recovery."],
+["fr_blackout","Blackouts","fr","Event","22% of minor events; long ones 24-36 s over 150 studs. Red emergency lamps."],
+["fr_events","Minor events","fr","Event","Flicker, amber shift, mirrored steps, taps, maintenance shutter."],
+["fr_relay","Trace the Relay","fr","Puzzle","Match 3 symbols, hold F; a shutter opens a shortcut."],
+["fr_station","Rally stations","fr","System","Safe rooms: shared log, crew count, votes (same seed or fresh), regroup, END SESSION."],
+["fr_ping","Pings","fr","System","Z / X / C, range 600."],
+["fr_hud","HUD & client","fr","UI","Sprint, log (L), settings, audio, footsteps, event visuals."],
+["fr_logs","Terminal logs","fr","Lore","16 logs on CRTs: surveys, memos, incident note, wanderer's note, camera log, policy 4.2, shift handover."],
+["fr_suit","Suit character","fr","Asset","StarterCharacter; the Mimic wears it too."],
+["fr_light","Region lighting","fr","System","Future lighting, per-sector colour grades, dimmed fixtures (washout fix)."],
+["fr_s_maze","Maze.luau","fr","Script","Chunk layout generator."],
+["fr_s_world","World.luau","fr","Script","Chunk facade, seams, reciprocal doors."],
+["fr_s_hash","Hash.luau","fr","Script","Seeded hash, cellular noise."],
+["fr_s_builder","Builder.luau","fr","Script","Places kit modules from chunk data."],
+["fr_s_dressing","Dressing.luau","fr","Script","Props per room."],
+["fr_s_director","Director.luau","fr","Script","Events and entities."],
+["fr_s_server","FreeRunServer","fr","Script","Run state, streaming, stations, relay, pings, votes, regroup, rejoin cleanup."],
+["fr_s_client","FreeRunClient","fr","Script","1155 lines: HUD, audio, visuals."],
+["fr_s_config","Config.luau","fr","Script","Speeds, sizes, cooldowns, colours, sounds."],
+["fr_s_registry","Registry.luau","fr","Script","Catalogue of templates and regions."],
+["fr_s_lore","Lore.luau","fr","Script","The 16 terminal logs."],
+["fr_s_symbols","Symbols.luau","fr","Script","Relay glyphs and words."],
+["fr_s_tests","Tests.luau","fr","Script","Determinism, seams, connectivity, clipping."],
+["en_waiter","The Waiter","entity","Entity","Free Roam. Two taps warn. Chases at 13; break line of sight and stand still to lose it. A catch sends you to a rally station. HD Blender model."],
+["en_mimic","Mimic","entity","Entity","Blackouts only. Wears a crewmate's name tag and the suit, freezes when watched, rushes at 26 within 28 studs."],
+["en_observer","Observer","entity","Entity","Harmless. Leaves when you get within 30 studs."],
+["en_scrap","Scrap","entity","Entity","Level 0 monster, drawn by the release motor."],
+["en_smiles","Wall smiles","entity","Entity","Level 0."],
+["en_redcoat","Red-coat chair figure","entity","Entity","Level 0."],
+["en_angel","Weeping Angel","entity","Entity","Level 0 route."],
+["en_specimen","Specimen figure","entity","Entity","Seen in the Dispatch Hall chamber."],
+["en_host","The host","entity","Entity","Level 1. MustacheSheepp0 welcomes you, then transforms and eats the noob."],
+["lo_site0","Site-0","lore","Lore","Backrooms Research Division. Dispatch Wing on Sublevel 4. Researchers are expendable."],
+["lo_async","Async Holdings","lore","Lore","ASYNC HOLDINGS - FLOOR 0 badge."],
+["lo_oneway","One-way doors","lore","Lore","Expeditions go in; doors don't bring you back."],
+["lo_0117","Incident 0-117","lore","Lore","03:14. Hum up 11 dB, lights yellow, 14 researchers on camera in a hallway the facility doesn't have."],
+["lo_cam09","CAM 09","lore","Lore","DO NOT RESTORE. PA cards dated 1996, 2003, 2009, 2014."],
+["lo_motifs","Motifs","lore","Lore","03:14, wrong headcounts (14/15), the hum not from the lights, chairs facing wrong, something using your name, doors that lie."],
+["lo_almond","Almond water","lore","Lore","The safe drink."],
+["lo_cam13","CAM 13 / Aisle 13","lore","Lore","A number that keeps turning up."],
+["lo_bible","Lore bible","lore","Rule","Canon plus open mysteries. The mysteries stay unanswered."],
+["net_listings","Party listings","net","Data","MemoryStore sorted map Site0Parties_v1."],
+["net_tp_room","Hall to Room","net","Teleport","Reserved server: {kind=party, partyId, intent}."],
+["net_tp_return","Room to Hall","net","Teleport","Public: {kind=return, notice}."],
+["net_tp_l0","Room to Level 0","net","Teleport","Reserved: {fromLobby, partyId, callsign}."],
+["net_tp_l1","Level 0 to Level 1","net","Teleport","{fromLevel=0, lives} to a public server."],
+["net_tp_lq","Level 1 to Level ???","net","Teleport","Carries lives, private."],
+["net_tp_fr","Room to Free Roam","net","Teleport","Reserved: {fromLobby, partyId, callsign, seed}."],
+["net_tp_end","END SESSION","net","Teleport","Free Roam back to the Lobby; clears the rejoin record."],
+["net_rejoin","Rejoin record","net","Data","MemoryStore Site0Expeditions_v1 per player: place, code, callsign, destination, seed, party. 2 h TTL."],
+["net_remotes","FreeRunRemotes","net","Data","Action, Update, Ping remotes."],
+["kit_l0","Level 0 kit","kit","Asset","Ceiling grid, fixture, baseboard, wallpaper, carpet."],
+["kit_l0props","Level0Props","kit","Asset","24 props: lockers, vending, phone, TV, cones, wet sign and more."],
+["kit_asylum","Asylum kit","kit","Asset","Beds, cabinets, cart, radiator, shell, ward ambience."],
+["kit_xmas","XmasRoom kit","kit","Asset","Tree, bulbs, presents, star, music."],
+["kit_site0","Site-0 PBR set","kit","Asset","Wall panels, wainscot, CRTs, desks, lockers, tiles, specimen creature."],
+["kit_entities","Entity models","kit","Asset","BlackWanderer, teeth, SmilerBust, wanderer hum."],
+["kit_b4","Sector kit B4","kit","Asset","Filtration tank, pipe runs, valve, pump, breaker panel, wet sign."],
+["kit_kostco","Kostco kit","kit","Asset","Storage racks, security workstation."],
+["kit_blender","Blender pipeline","kit","Tool","Headless build_kit.py, Import 3D, scale and material fixup."],
+["kit_keyart","Level 0 key art","kit","Asset","The Cycles benchmark scene every asset is compared with."],
+["volumika","VOLUMIKA","kit","Tool","Volumetric fog; Level 0 and Free Roam."],
+["iss_public","Level 1 on public server","issue","Issue","Level 0 sends crews to a public Level 1 server."],
+["iss_party","Party lost at Level 0 exit","issue","Issue","Party ID and callsign don't reach Level 1."],
+["iss_noback","No way back from Level 0","issue","Issue","No route to the Dispatch Hall."],
+["iss_move","Movement differs","issue","Issue","Movement feels different per place."],
+["iss_l1desc","Two Level 1 descriptions","issue","Issue","The lobby shows two descriptions."],
+["iss_untested","Untested live","issue","Issue","Live teleport and rejoin need a publish and 2 accounts."]
+];
+const L=`game lobby;game l0;game l1;game lq;game fr;game lo_site0 setting;game movement
+lobby lb_hall public mode;lobby lb_room reserved mode;lobby lb_intro;lb_hall lb_term 4 terminals;lb_hall lb_board;lb_hall lb_specimen;lb_hall lb_archive
+lb_term lb_dispatch;lb_term lb_party;lb_term lb_frmenu;lb_term lb_banner;lb_dispatch lb_archive Incident Archive;lb_dispatch lb_board
+lb_party net_listings listed in;lb_party net_tp_room crew forms;net_tp_room lb_room;lb_room net_tp_return;net_tp_return lb_hall
+lb_room net_tp_l0 launch;lb_room net_tp_fr launch;lb_frmenu net_tp_fr deploys;lb_frmenu lb_party uses;lb_banner net_rejoin reads
+lb_config lb_frmenu Config.FreeRoam;lb_config lobby;lb_terminals lb_term draws;lb_server lb_party enforces;lb_server net_listings;lb_server net_rejoin writes at launch
+lb_client lb_banner;lobby lb_server;lobby lb_client;lobby lb_terminals;lobby lb_sounds;lb_specimen en_specimen;lb_specimen lo_site0;lb_archive lo_0117 incident files;lb_archive lo_cam09
+l0 l0_code step 1;l0_code l0_breaker unlocks;l0_breaker l0_exits unseals;l0_exits l0_motor real door;l0_motor l0_tape;l0_motor en_scrap draws;l0_tape net_tp_l1
+net_tp_l1 l1;net_tp_l0 l0;l0 l0_lives;l0_lives net_tp_l1 carried;l0 l0_sanity;l0 movement;l0 l0_maint;l0 l0_weeping;l0 l0_tree;l0 l0_asylum;l0 l0_break;l0 l0_angel
+l0_angel en_angel;en_smiles l0;en_redcoat l0;en_observer l0;en_mimic l0;en_scrap l0_scrapai AI;l0_scrapai l0;l0_livessvc l0_lives;l0_livessvc l1 lives;l0_world l0
+l0_world kit_l0props places;l0_director l0;l0_director net_tp_l1 teleports;volumika l0;volumika fr copied;l0_mimanim en_mimic animates;l0_light l0
+l0_asylum kit_asylum;l0_tree kit_xmas;l0_break kit_blender;kit_l0 l0;kit_keyart l0 benchmark;l0_maint l0_exits clue board;l0_exits lo_motifs doors that lie
+l1 l1_story;l1_story en_host;l1_story l1_noob;l1_story l1_vend note leads to;l1_vend l1_chase swallows players;l1_chase net_tp_lq;net_tp_lq lq
+l1 l1_market;l1_market l1_loop;l1_loop l1_vend real exit is;l1 l1_security;l1 l1_docs;l1 l1_events;l1_events lo_cam13 Aisle 13;l1_noob en_host warns about
+l1_storydir l1_story;l1_storyclient l1_story;l1_creature en_host;l1_chasesc l1_chase;l1_vhs l1;l1_intro l1;l1_data l1_docs;l1_todo l1;l1_security l1_events cameras
+fr fr_maze;fr_maze fr_stream;fr_maze fr_hub region;fr_maze fr_storage region;fr_maze fr_utilities region;fr_maze fr_filtration region;fr_maze fr_maintenance region
+fr_maze fr_residential region;fr_maze fr_service region;fr_maze fr_mazewing region;fr fr_director;fr_director fr_blackout;fr_director fr_events;fr_director en_waiter spawns
+fr_blackout en_mimic only in blackouts;fr_director en_observer;en_waiter fr_station catch sends to;fr fr_station;fr fr_relay;fr_relay fr_utilities lives in;fr_relay fr_s_symbols
+fr_station fr_logs;fr_logs fr_s_lore;fr_logs lo_motifs;fr fr_ping;fr fr_hud;fr fr_suit;en_mimic fr_suit wears;fr fr_light;fr_light volumika;fr movement
+fr_station net_tp_end;net_tp_end lobby;net_tp_end net_rejoin clears;net_rejoin fr rejoins to;net_tp_fr fr;fr_hub fr_station safe rooms;fr_residential fr_station safe rooms
+fr_maintenance fr_events shutter;fr_blackout fr_light;fr_s_maze fr_maze;fr_s_world fr_maze;fr_s_hash fr_s_maze seeds;fr_s_builder fr_maze builds;fr_s_dressing fr_s_builder
+fr_s_director fr_director;fr_s_server fr_station;fr_s_server fr_stream;fr_s_server net_remotes;net_remotes fr_s_client;fr_s_client fr_hud;fr_s_client fr_light
+fr_s_config fr;fr_s_registry fr_maze;fr_s_tests fr_s_maze tests;fr_s_builder kit_b4;fr_s_builder kit_l0;fr_s_builder kit_kostco;fr_s_builder kit_site0
+kit_b4 fr_filtration;kit_b4 fr_utilities;kit_kostco fr_storage;en_waiter kit_blender HD model;kit_blender kit_b4;kit_blender kit_keyart;fr_s_server net_rejoin
+lo_site0 lo_async;lo_site0 lo_oneway;lo_oneway net_tp_l0 expeditions;lo_site0 lo_0117;lo_0117 lo_motifs 03:14;lo_cam09 lo_site0;lo_motifs lo_cam13;lo_motifs lo_almond
+lo_bible lo_site0 rules;lo_motifs en_mimic uses your name;kit_site0 lobby;kit_entities en_smiles;kit_entities en_waiter teeth;kit_l0props l0;lo_async l0
+iss_public net_tp_l1;iss_party net_tp_l1;iss_noback l0;iss_move movement;iss_untested net_rejoin;iss_untested net_tp_fr;iss_l1desc l1`;
+const nodes=N.map(([id,label,g,kind,desc])=>({id,label,g,kind,desc,deg:0}));
+const by=new Map(nodes.map(n=>[n.id,n]));
+const links=L.split(/[;\n]/).map(s=>s.trim()).filter(Boolean).map(s=>{const p=s.split(' ');return{source:p[0],target:p[1],label:p.slice(2).join(' ')}}).filter(l=>by.has(l.source)&&by.has(l.target));
+links.forEach(l=>{by.get(l.source).deg++;by.get(l.target).deg++});
+const adj=new Map(nodes.map(n=>[n.id,[]]));
+links.forEach(l=>{adj.get(l.source).push([l.target,l.label]);adj.get(l.target).push([l.source,l.label])});
+const R=n=>n.kind==="Game"?22:n.kind==="Place"?16:4+Math.sqrt(n.deg)*2.1;
+const big=n=>n.kind==="Game"||n.kind==="Place";
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+document.getElementById('count').textContent=nodes.length+" nodes · "+links.length+" links";
+document.getElementById('names').innerHTML=nodes.map(n=>'<option value="'+n.label.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">').join('');
+
+const svg=d3.select('#s'),fig=document.getElementById('fig');
+const root=svg.append('g');
+const lineSel=root.append('g').selectAll('line').data(links).join('line').attr('stroke',l=>G[by.get(l.source).g][1]).attr('stroke-opacity',.28).attr('stroke-width',1);
+const pulseG=root.append('g');
+const nodeSel=root.append('g').selectAll('g').data(nodes).join('g').attr('class',n=>'node'+(big(n)?' big':'')).attr('tabindex',0).attr('role','button').attr('aria-label',n=>n.label);
+nodeSel.append('circle').attr('r',n=>R(n)*2.3).attr('fill',n=>G[n.g][1]).attr('opacity',n=>big(n)?.16:.08);
+nodeSel.append('circle').attr('class','core').attr('r',R).attr('fill',n=>G[n.g][1]);
+nodeSel.append('text').attr('x',n=>R(n)+5).attr('y',4).text(n=>n.label);
+
+const clusters=Object.keys(G).filter(c=>c!=="core");
+const anchor={core:[0,0]};clusters.forEach((c,i)=>{const a=i/clusters.length*Math.PI*2;anchor[c]=[Math.cos(a)*380,Math.sin(a)*260]});
+const sim=d3.forceSimulation(nodes)
+ .force('link',d3.forceLink(links).id(n=>n.id).distance(l=>big(l.source)&&big(l.target)?170:46).strength(.5))
+ .force('charge',d3.forceManyBody().strength(n=>big(n)?-700:-130))
+ .force('collide',d3.forceCollide(n=>R(n)+5))
+ .force('x',d3.forceX(n=>anchor[n.g][0]).strength(.06))
+ .force('y',d3.forceY(n=>anchor[n.g][1]).strength(.06))
+ .stop();
+sim.tick(320);
+const draw=()=>{lineSel.attr('x1',l=>l.source.x).attr('y1',l=>l.source.y).attr('x2',l=>l.target.x).attr('y2',l=>l.target.y);nodeSel.attr('transform',n=>'translate('+n.x+','+n.y+')')};
+draw();
+sim.on('tick',draw);
+
+let k=1;
+const zoom=d3.zoom().scaleExtent([.25,5]).on('zoom',e=>{root.attr('transform',e.transform);k=e.transform.k;labels()});
+svg.call(zoom).on('dblclick.zoom',null);
+const fit=()=>{const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;const xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);const x0=Math.min(...xs)-30,x1=Math.max(...xs)+140,y0=Math.min(...ys)-30,y1=Math.max(...ys)+30;const s=Math.min(W/(x1-x0),H/(y1-y0),1.4);svg.call(zoom.transform,d3.zoomIdentity.translate(W/2-s*(x0+x1)/2,H/2-s*(y0+y1)/2).scale(s))};
+let fitted=false;
+const ro=new ResizeObserver(()=>{if(!fitted&&fig.clientWidth){fit();fitted=true}});ro.observe(fig);
+
+nodeSel.call(d3.drag().on('start',(e,n)=>{if(!e.active)sim.alphaTarget(.2).restart();n.fx=n.x;n.fy=n.y}).on('drag',(e,n)=>{n.fx=e.x;n.fy=e.y}).on('end',(e,n)=>{if(!e.active)sim.alphaTarget(0);n.fx=null;n.fy=null}));
+
+const hidden=new Set();let sel=null,hov=null,timer=null;
+const near=id=>new Set([id,...adj.get(id).map(a=>a[0])]);
+function labels(){const s=sel?near(sel.id):null,h=hov?near(hov.id):null;nodeSel.classed('lab',n=>k>1.7||n.deg>=7||(s&&s.has(n.id))||(h&&h.has(n.id)))}
+function vis(){nodeSel.style('display',n=>hidden.has(n.g)?'none':null);lineSel.style('display',l=>hidden.has(l.source.g)||hidden.has(l.target.g)?'none':null)}
+function pulses(){pulseG.selectAll('*').remove();if(timer)timer.stop();timer=null;if(!sel||calm)return;
+ const ls=links.filter(l=>l.source.id===sel.id||l.target.id===sel.id);const dots=pulseG.selectAll('circle').data(ls).join('circle').attr('r',2.6).attr('fill',G[sel.g][1]);
+ timer=d3.timer(t=>{dots.each(function(l,i){const out=l.source.id===sel.id,a=out?l.source:l.target,b=out?l.target:l.source,f=(t/1400+i*.13)%1;this.setAttribute('cx',a.x+(b.x-a.x)*f);this.setAttribute('cy',a.y+(b.y-a.y)*f)})})}
+function focus(){const s=sel?near(sel.id):null;nodeSel.classed('dim',n=>!!s&&!s.has(n.id)).classed('sel',n=>!!sel&&n.id===sel.id);lineSel.classed('dim',l=>!!sel&&l.source.id!==sel.id&&l.target.id!==sel.id).classed('hot',l=>!!sel&&(l.source.id===sel.id||l.target.id===sel.id));labels();pulses()}
+const panel=document.getElementById('panel');
+function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+function show(n){panel.textContent='';const tag=el('span','tag');tag.style.setProperty('--c',G[n.g][1]);tag.append(el('i'),G[n.g][0]+' · '+n.kind);panel.append(tag,el('h2',null,n.label),el('p',null,n.desc),el('h3',null,adj.get(n.id).length+' connections'));const ul=el('ul','links');
+ adj.get(n.id).map(([id,lab])=>[by.get(id),lab]).sort((a,b)=>a[0].g.localeCompare(b[0].g)||a[0].label.localeCompare(b[0].label)).forEach(([m,lab])=>{const li=el('li'),b=el('button');b.style.setProperty('--c',G[m.g][1]);b.append(el('i'),el('span',null,m.label),el('small',null,(lab?lab+' · ':'')+G[m.g][0]+(G[m.g][0]===m.kind?'':' '+m.kind.toLowerCase())));b.onclick=()=>pick(m,true);li.append(b);ul.append(li)});
+ panel.append(ul,el('p','note','Built from the FreeRoam source, the Free Run report and the level notes on 4 Dec 2026. Level 1 facts date from save v54; Level ??? is not inspected yet.'))}
+const chips=document.getElementById('chips');
+function chipsSync(){chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(!hidden.has(b.dataset.g))))}
+function pick(n,center){sel=n;hidden.delete(n.g);vis();chipsSync();focus();show(n);if(center){const W=fig.clientWidth,H=fig.clientHeight,s=Math.max(k,1.1);svg.transition().duration(calm?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-s*n.x,H/2-s*n.y).scale(s))}}
+nodeSel.on('click',(e,n)=>{e.stopPropagation();pick(n,false)}).on('keydown',(e,n)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(n,true)}})
+ .on('mouseenter',(e,n)=>{hov=n;labels()}).on('mouseleave',()=>{hov=null;labels()});
+svg.on('click',()=>{sel=null;focus();show(by.get('game'))});
+
+chips.innerHTML=Object.entries(G).map(([key,[name,c]])=>'<button class="chip" aria-pressed="true" data-g="'+key+'" style="--c:'+c+'"><i></i>'+name+'</button>').join('');
+chips.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const g=b.dataset.g;if(hidden.has(g))hidden.delete(g);else hidden.add(g);if(sel&&hidden.has(sel.g)){sel=null;focus()}vis();chipsSync()};
+
+const q=document.getElementById('q');
+const find=()=>{const v=q.value.trim().toLowerCase();if(!v)return;const n=nodes.find(n=>n.label.toLowerCase()===v)||nodes.find(n=>n.label.toLowerCase().includes(v))||nodes.find(n=>n.desc.toLowerCase().includes(v));if(n)pick(n,true)};
+q.addEventListener('change',find);
+q.addEventListener('keydown',e=>{if(e.key==='Enter')find()});
+
+pick(by.get('game'),false);
+}
+</script>
+</body>
+</html>
