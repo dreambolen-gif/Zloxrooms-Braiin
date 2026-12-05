@@ -1,0 +1,23 @@
+{
+  "name": "AsylumBed",
+  "units": "studs",
+  "coordinateSystem": "Roblox local XYZ, measured from floor center, Y up",
+  "visual": {
+    "file": "AsylumBed.glb",
+    "size": [3.74, 3.46, 7.54],
+    "boundsCenter": [0, 1.73, 0],
+    "headDirection": [0, 0, -1],
+    "triangles": 2312,
+    "meshPrimitives": 1,
+    "materials": 1
+  },
+  "attachments": [
+    {"name": "TeddySupport", "position": [0, 2.30, -2.60], "meshPartCenterRelative": [0, 0.57, -2.60]}
+  ],
+  "collisionBoxes": [
+    {"name": "Collision_Mattress", "center": [0, 1.71, 0], "size": [3.40, 0.58, 7.20]},
+    {"name": "Collision_Head", "center": [0, 1.73, -3.70], "size": [3.74, 3.46, 0.14]},
+    {"name": "Collision_Foot", "center": [0, 1.13, 3.70], "size": [3.74, 2.26, 0.14]},
+    {"name": "Support_Pillow", "center": [0, 2.15, -2.60], "size": [0.84, 0.30, 0.60]}
+  ]
+}
