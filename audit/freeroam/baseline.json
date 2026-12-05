@@ -1,0 +1,538 @@
+{
+  "placeId": 70651096295101,
+  "seed": 1847,
+  "cameras": [
+    {
+      "name": "hub",
+      "region": "hub",
+      "eye": [
+        39.5,
+        4.800000190734863,
+        27.5
+      ],
+      "chunk": "0:0",
+      "aim": [
+        90,
+        4,
+        69
+      ],
+      "playSample": {
+        "lights": 67,
+        "chunks": 25,
+        "casters": 194,
+        "region": "hub",
+        "medianMs": 16.657300293445587,
+        "p95Ms": 17.571499571204185,
+        "memoryMB": 3336.87109375,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "39.5, 4.800000190734863, 27.5",
+        "emitters": 0,
+        "meshes": 876,
+        "parts": 1112
+      }
+    },
+    {
+      "name": "station",
+      "region": "hub",
+      "eye": [
+        81,
+        7.800000190734863,
+        68
+      ],
+      "chunk": "0:0",
+      "aim": [
+        69,
+        6,
+        57
+      ],
+      "playSample": {
+        "lights": 75,
+        "chunks": 25,
+        "casters": 194,
+        "region": "hub",
+        "medianMs": 16.66940003633499,
+        "p95Ms": 18.152300268411636,
+        "memoryMB": 3333.203125,
+        "shadowLights": 4,
+        "cameraError": 0,
+        "eye": "81, 7.800000190734863, 68",
+        "emitters": 0,
+        "meshes": 876,
+        "parts": 1112
+      }
+    },
+    {
+      "name": "backrooms",
+      "region": "backrooms",
+      "eye": [
+        -164.5,
+        4.800000190734863,
+        -176.5
+      ],
+      "chunk": "-1:-1",
+      "aim": [
+        -150,
+        4,
+        -153
+      ],
+      "playSample": {
+        "lights": 55,
+        "chunks": 34,
+        "casters": 225,
+        "region": "backrooms",
+        "medianMs": 16.543999314308167,
+        "p95Ms": 19.55690048635006,
+        "memoryMB": 3457.765625,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "-164.5, 4.800000190734863, -176.5",
+        "emitters": 0,
+        "meshes": 1131,
+        "parts": 1422
+      }
+    },
+    {
+      "name": "portal",
+      "region": "backrooms",
+      "eye": [
+        -183,
+        4.800000190734863,
+        -124
+      ],
+      "chunk": "-1:-1",
+      "aim": [
+        -201,
+        4.400000095367432,
+        -126
+      ],
+      "playSample": {
+        "lights": 59,
+        "chunks": 34,
+        "casters": 225,
+        "region": "backrooms",
+        "medianMs": 16.622599214315414,
+        "p95Ms": 18.828200176358223,
+        "memoryMB": 3205.390625,
+        "shadowLights": 4,
+        "cameraError": 0,
+        "eye": "-183, 4.800000190734863, -124",
+        "emitters": 0,
+        "meshes": 1131,
+        "parts": 1422
+      }
+    },
+    {
+      "name": "maintenance",
+      "region": "maintenance",
+      "eye": [
+        -704.5,
+        4.800000190734863,
+        -272.5
+      ],
+      "chunk": "-4:-2",
+      "aim": [
+        -681,
+        4,
+        -249
+      ],
+      "playSample": {
+        "lights": 52,
+        "chunks": 32,
+        "casters": 227,
+        "region": "maintenance",
+        "medianMs": 17.187900841236115,
+        "p95Ms": 28.714200481772423,
+        "memoryMB": 3165.328125,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "-704.5, 4.800000190734863, -272.5",
+        "emitters": 0,
+        "meshes": 1292,
+        "parts": 1559
+      }
+    },
+    {
+      "name": "storage",
+      "region": "storage",
+      "eye": [
+        39.5,
+        4.800000190734863,
+        1167.5
+      ],
+      "chunk": "0:6",
+      "aim": [
+        90,
+        4,
+        1236
+      ],
+      "playSample": {
+        "lights": 35,
+        "chunks": 31,
+        "casters": 312,
+        "region": "storage",
+        "medianMs": 16.921300441026688,
+        "p95Ms": 104.51889783143997,
+        "memoryMB": 2508.26171875,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "39.5, 4.800000190734863, 1167.5",
+        "emitters": 0,
+        "meshes": 780,
+        "parts": 967
+      }
+    },
+    {
+      "name": "residential",
+      "region": "residential",
+      "eye": [
+        987.5,
+        4.800000190734863,
+        -956.5
+      ],
+      "chunk": "5:-5",
+      "aim": [
+        1011,
+        4,
+        -933
+      ],
+      "playSample": {
+        "lights": 44,
+        "chunks": 29,
+        "casters": 706,
+        "region": "residential",
+        "medianMs": 18.355200067162514,
+        "p95Ms": 75.09969919919968,
+        "memoryMB": 2605.703125,
+        "shadowLights": 4,
+        "cameraError": 0,
+        "eye": "987.5, 4.800000190734863, -956.5",
+        "emitters": 0,
+        "meshes": 1279,
+        "parts": 1458
+      }
+    },
+    {
+      "name": "sealed-door",
+      "region": "residential",
+      "eye": [
+        1086,
+        6.5,
+        -834
+      ],
+      "chunk": "5:-5",
+      "aim": [
+        1086,
+        5.5,
+        -840
+      ],
+      "playSample": {
+        "lights": 56,
+        "chunks": 25,
+        "casters": 706,
+        "region": "residential",
+        "medianMs": 16.56999997794628,
+        "p95Ms": 19.41470056772232,
+        "memoryMB": 3422.5,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "1086, 6.5, -834",
+        "emitters": 0,
+        "meshes": 1279,
+        "parts": 1458
+      }
+    },
+    {
+      "name": "service",
+      "region": "service",
+      "eye": [
+        -80.5,
+        4.800000190734863,
+        63.5
+      ],
+      "chunk": "-1:0",
+      "aim": [
+        -57,
+        4,
+        87
+      ],
+      "playSample": {
+        "lights": 59,
+        "chunks": 31,
+        "casters": 189,
+        "region": "service",
+        "medianMs": 16.562700271606445,
+        "p95Ms": 18.108999356627464,
+        "memoryMB": 2521.52734375,
+        "shadowLights": 5,
+        "cameraError": 0,
+        "eye": "-80.5, 4.800000190734863, 63.5",
+        "emitters": 0,
+        "meshes": 1015,
+        "parts": 1249
+      }
+    },
+    {
+      "name": "utilities",
+      "region": "utilities",
+      "eye": [
+        -320.5,
+        4.800000190734863,
+        423.5
+      ],
+      "chunk": "-2:2",
+      "aim": [
+        -270,
+        4,
+        456
+      ],
+      "playSample": {
+        "lights": 39,
+        "chunks": 38,
+        "casters": 217,
+        "region": "utilities",
+        "medianMs": 16.783300787210464,
+        "p95Ms": 18.109500408172607,
+        "memoryMB": 3646.671875,
+        "shadowLights": 2,
+        "cameraError": 0,
+        "eye": "-320.5, 4.800000190734863, 423.5",
+        "emitters": 0,
+        "meshes": 1169,
+        "parts": 1400
+      }
+    },
+    {
+      "name": "filtration",
+      "chunk": "12:8",
+      "region": "filtration",
+      "eye": [
+        2393,
+        5,
+        1620
+      ],
+      "aim": [
+        2451,
+        4,
+        1632
+      ],
+      "playSample": {
+        "lights": 47,
+        "chunks": 31,
+        "casters": 251,
+        "region": "filtration",
+        "medianMs": 17.303800210356712,
+        "p95Ms": 58.86249989271164,
+        "memoryMB": 2298.796875,
+        "shadowLights": 2,
+        "cameraError": 0,
+        "eye": "2393, 5, 1620",
+        "emitters": 0,
+        "meshes": 725,
+        "parts": 913
+      }
+    },
+    {
+      "name": "maze",
+      "region": "maze",
+      "eye": [
+        1350,
+        4.800000190734863,
+        582
+      ],
+      "chunk": "7:3",
+      "aim": [
+        1362,
+        4.400000095367432,
+        582
+      ],
+      "playSample": {
+        "lights": 25,
+        "chunks": 32,
+        "casters": 155,
+        "region": "maze",
+        "medianMs": 18.80040019750595,
+        "p95Ms": 57.99879878759384,
+        "memoryMB": 2633.6171875,
+        "shadowLights": 2,
+        "cameraError": 0,
+        "eye": "1350, 4.800000190734863, 582",
+        "emitters": 0,
+        "meshes": 1240,
+        "parts": 1462
+      }
+    },
+    {
+      "name": "table-detail",
+      "region": "hub",
+      "chunk": "0:0",
+      "eye": [
+        69,
+        5.2,
+        55
+      ],
+      "aim": [
+        64,
+        2.1,
+        48
+      ],
+      "playSample": {
+        "lights": 74,
+        "chunks": 34,
+        "casters": 194,
+        "region": "hub",
+        "medianMs": 17.35140010714531,
+        "p95Ms": 93.48829835653305,
+        "memoryMB": 2683.5234375,
+        "shadowLights": 6,
+        "cameraError": 0,
+        "eye": "69, 5.199999809265137, 55",
+        "emitters": 0,
+        "meshes": 876,
+        "parts": 1112
+      }
+    },
+    {
+      "name": "crt-detail",
+      "region": "service",
+      "chunk": "-1:0",
+      "eye": [
+        -61,
+        4.5,
+        83
+      ],
+      "aim": [
+        -67,
+        3.6,
+        78
+      ],
+      "playSample": {
+        "lights": 59,
+        "chunks": 29,
+        "casters": 189,
+        "region": "service",
+        "medianMs": 20.532000809907913,
+        "p95Ms": 91.36330336332321,
+        "memoryMB": 2722.6640625,
+        "shadowLights": 3,
+        "cameraError": 0,
+        "eye": "-61, 4.5, 83",
+        "emitters": 0,
+        "meshes": 1015,
+        "parts": 1249
+      }
+    },
+    {
+      "name": "bed-inspect",
+      "region": "residential",
+      "chunk": "5:-5",
+      "eye": [
+        1013.8,
+        5.6,
+        -897
+      ],
+      "aim": [
+        1010.8,
+        2,
+        -890
+      ],
+      "playSample": null
+    }
+  ],
+  "hubClient": {
+    "lights": 1544,
+    "chunks": 25,
+    "casters": 5604,
+    "medianMs": 16.705399379134178,
+    "enabledLights": 460,
+    "p95Ms": 36.75780072808266,
+    "memoryMB": 2293.24609375,
+    "shadowLights": 3,
+    "scripts": 0,
+    "emitters": 0,
+    "meshes": 27490,
+    "parts": 34240
+  },
+  "tests": "determinism: 0 problems\nseams: 0 problems\nconnectivity (88371 cells, 21.6 loops per chunk): 0 problems\nregions: 0 problems\nbuild: built 16 chunks in 0.84s (1845 instances each), 0 errors\nclipping (200 chunks): 0 problems",
+  "mirrorChecks": {
+    "-1:-1": {
+      "pairs": 0,
+      "vignettes": 21
+    },
+    "-4:-2": {
+      "pairs": 0,
+      "vignettes": 8
+    },
+    "7:3": {
+      "example": [
+        "Workspace.ZloxAuditPreview1847.7:3.L0Teddy",
+        "1374, 1.0049998760223389, 613.7000122070312",
+        "Workspace.ZloxAuditPreview1847.7:3.L0Teddy",
+        "1386, 1.0049998760223389, 622.2999877929688",
+        14.76345443725586
+      ],
+      "pairs": 1,
+      "vignettes": 52
+    },
+    "0:0": {
+      "example": [
+        "Workspace.ZloxAuditPreview1847.0:0.L0Teddy",
+        "6, 1.0049998760223389, 121.69999694824219",
+        "Workspace.ZloxAuditPreview1847.0:0.L0Teddy",
+        "18, 1.0049998760223389, 130.3000030517578",
+        14.763472557067871
+      ],
+      "pairs": 3,
+      "vignettes": 26
+    },
+    "5:-5": {
+      "example": [
+        "Workspace.ZloxAuditPreview1847.5:-5.L0Teddy",
+        "1038, 1.0049998760223389, -958.2999877929688",
+        "Workspace.ZloxAuditPreview1847.5:-5.L0Teddy",
+        "1050, 1.0049998760223389, -949.7000122070312",
+        14.76345443725586
+      ],
+      "pairs": 1,
+      "vignettes": 33
+    },
+    "-2:2": {
+      "pairs": 0,
+      "vignettes": 17
+    },
+    "-2:-1": {
+      "example": [
+        "Workspace.ZloxAuditPreview1847.-2:-1.L0Teddy",
+        "-325.70001220703125, 1.0049998760223389, -78",
+        "Workspace.ZloxAuditPreview1847.-2:-1.L0Teddy",
+        "-334.29998779296875, 1.0049998760223389, -66",
+        14.76345443725586
+      ],
+      "pairs": 2,
+      "vignettes": 38
+    },
+    "0:6": {
+      "pairs": 0,
+      "vignettes": 23
+    },
+    "12:8": {
+      "pairs": 0,
+      "vignettes": 5
+    },
+    "-1:0": {
+      "example": [
+        "Workspace.ZloxAuditPreview1847.-1:0.L0Teddy",
+        "-174, 1.0049998760223389, 169.6999969482422",
+        "Workspace.ZloxAuditPreview1847.-1:0.L0Teddy",
+        "-162, 1.0049998760223389, 178.3000030517578",
+        14.763472557067871
+      ],
+      "pairs": 1,
+      "vignettes": 36
+    }
+  },
+  "debug": [
+    "Workspace @FreeRunDebugSeed",
+    "ServerScriptService.FreeRun.Tests"
+  ]
+}
