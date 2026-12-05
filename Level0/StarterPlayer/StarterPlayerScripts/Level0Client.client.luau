@@ -1221,6 +1221,40 @@ local overSub = osdText(overGui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5
 local overCount = osdText(overGui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.58), UDim2.fromScale(0.6, 0.028), Enum.TextXAlignment.Center)
 setOsd(overSub, "EVERYONE WAS CAUGHT")
 
+do
+	local action = Instance.new("TextButton")
+	action.Name = "ReturnToDispatch"
+	action.AnchorPoint = Vector2.new(.5, .5)
+	action.Position = UDim2.fromScale(.5, .69)
+	action.Size = UDim2.fromOffset(238, 48)
+	action.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+	action.TextColor3, action.FontFace, action.TextSize = OSD, FONT, 19
+	action.Modal, action.ZIndex = true, 4
+	action.Text = "RETURN TO DISPATCH"
+	action.Parent = overGui
+	local remote = level0:WaitForChild("Remotes"):WaitForChild("ReturnToDispatch")
+	local controls = game:GetService("ContextActionService")
+	local function request()
+		if not overGui.Enabled or action.Text == "RETURNING..." then return end
+		action.Text = "RETURNING..."
+		remote:FireServer()
+	end
+	action.Activated:Connect(request)
+	remote.OnClientEvent:Connect(function(status) action.Text = status .. " · RETRY" end)
+	overGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if overGui.Enabled then
+			action.Text = "RETURN TO DISPATCH"
+			controls:BindAction("Level0ReturnDispatch", function(_, state)
+				if state == Enum.UserInputState.Begin then request() end
+				return Enum.ContextActionResult.Sink
+			end, false, Enum.KeyCode.R, Enum.KeyCode.ButtonY)
+			action.Text = "RETURN TO DISPATCH [R/Y]"
+		else
+			controls:UnbindAction("Level0ReturnDispatch")
+		end
+	end)
+end
+
 local function updateGameOver(now)
 	local at = level0:GetAttribute("GameOverAt")
 	local active = typeof(at) == "number" and serverNow() - at < (Config.GameOverDelay or 12) + 5

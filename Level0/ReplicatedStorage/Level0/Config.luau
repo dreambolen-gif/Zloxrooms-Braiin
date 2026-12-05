@@ -52,6 +52,7 @@ local Config = {
 
 	-- The exit
 	NextLevelPlaceId = 15911804376, -- Level 1
+	DispatchPlaceId = 15911671174,
 	ExitMotorSeconds = 30, -- how long the release motor takes to drag the real exit open
 	ExitMotorNoise = 520, -- how far the motor carries, in studs (walls roughly halve it); the monster hears it
 	ExitMotorNoiseEvery = 3, -- seconds between the motor's noise pulses

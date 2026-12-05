@@ -861,21 +861,24 @@ if exitModel and trigger and levelEvents then
 	-- Stepping through
 	------------------------------------------------------------------
 
+	local StoryTransfer = require(script.Parent:WaitForChild("StoryTransfer"))
+	local function newTransfer(run)
+		return StoryTransfer.new(TeleportService, function()
+			return Instance.new("TeleportOptions")
+		end, game.GameId, Config.DispatchPlaceId, Config.NextLevelPlaceId, function() return run == exitRun end)
+	end
+	local transfer = newTransfer(exitRun)
+
 	local function teleportEveryone(run)
-		-- Build the handoff again on retry: someone may have joined or left during the delay.
-		local options = Instance.new("TeleportOptions")
+		if RunService:IsStudio() then return false, "Studio" end
+		local sent = {}
 		local ok, err
 		for attempt = 1, 3 do
 			if run ~= exitRun then return false, "round restarted" end
 			local targets = Players:GetPlayers()
 			if #targets == 0 then return true end
-			local lives = {}
-			for _, p in targets do lives[tostring(p.UserId)] = p:GetAttribute("Lives") end
-			options:SetTeleportData({fromLevel=0, lives=lives})
-			ok, err = pcall(function()
-				TeleportService:TeleportAsync(Config.NextLevelPlaceId, targets, options)
-			end)
-			if ok or RunService:IsStudio() then
+			ok, err = pcall(transfer.advance, targets, sent)
+			if ok then
 				break
 			end
 			task.wait(attempt * 1.5)
@@ -919,20 +922,16 @@ if exitModel and trigger and levelEvents then
 	Players.PlayerRemoving:Connect(function(player) retries[player] = nil end)
 	levelEvents.LevelRestart.Event:Connect(function() table.clear(retries) end)
 	TeleportService.TeleportInitFailed:Connect(function(player, result, message, placeId, options)
-		if placeId ~= Config.NextLevelPlaceId or exitState ~= "OPEN" or player.Parent ~= Players then return end
+		if RunService:IsStudio() or placeId ~= Config.NextLevelPlaceId or exitState ~= "OPEN" or player.Parent ~= Players then return end
+		if not transfer.matches(player, options) then return end
 		local round = exitRun
 		warn(("[Level0] Teleport failed for %s: %s %s"):format(player.Name, tostring(result), tostring(message)))
 		retries[player] = (retries[player] or 0) + 1
 		if retries[player] > 3 then return end
 		task.wait(2)
 		if round ~= exitRun or player.Parent ~= Players or exitState ~= "OPEN" then return end
-		if not options then
-			options = Instance.new("TeleportOptions")
-			options:SetTeleportData({ fromLevel = 0, lives = { [tostring(player.UserId)] = player:GetAttribute("Lives") } })
-		end
-		pcall(function()
-			TeleportService:TeleportAsync(Config.NextLevelPlaceId, { player }, options)
-		end)
+		local ok, err = pcall(transfer.advance, { player }, {})
+		if not ok then warn("[Level0] Retry failed: " .. tostring(err)) end
 	end)
 
 	local triggerParams = OverlapParams.new()
@@ -1155,6 +1154,7 @@ if exitModel and trigger and levelEvents then
 
 	levelEvents.LevelRestart.Event:Connect(function()
 		exitRun += 1
+		transfer = newTransfer(exitRun)
 		exiting = false
 		for _, door in doors do
 			door.model:SetAttribute("DoorOpen", false)

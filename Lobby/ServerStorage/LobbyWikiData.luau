@@ -46,7 +46,7 @@ Data.Entries = {
 		sources = { "Level0Director", "Level notes section 5" }, related = { "ent_scrap", "an_blackout", "loc_exit" } },
 	{ id = "lvl_index", title = "levels_index.txt", category = "levels", status = "reported", updated = U,
 		summary = "The level list found on Level 0's terminals.",
-		text = "As listed in Level 0's levels_index.txt:\n\n0  yellow halls\n1  concrete storage with running water\n2  pipes and heat, very narrow\n3  electrical station, loud\n37  pool rooms with no entities\n!  DO NOT SEARCH FOR THIS ONE\n\nArchivist's note: this file's description of Level 1 does not match what crews report finding there.",
+		text = "As listed in Level 0's levels_index.txt:\n\n0  yellow halls\n1  abandoned market, aisles and checkouts\n2  pipes and heat, very narrow\n3  electrical station, loud\n37  pool rooms with no entities\n!  DO NOT SEARCH FOR THIS ONE\n\nArchivist's note: crews confirmed the shopping floor beyond the Level 0 exit.",
 		sources = { "Level 0 terminal file levels_index.txt" }, related = { "lvl_0", "l1_public" } },
 
 	{ id = "loc_chamber", title = "Specimen Chamber 0-A", category = "locations", status = "confirmed", updated = U,
@@ -136,7 +136,7 @@ Data.Entries = {
 
 	{ id = "l1_public", title = "Level 1: Beyond the Exit", category = "level1", status = "reported", updated = U,
 		summary = "Crews report a vast, abandoned shopping floor.",
-		text = "Teams that made it through Level 0's exit report a vast, abandoned shopping floor: aisles, checkouts and flickering adverts.\n\nThere is no direct route from dispatch. Level 1 is reached only through the EXIT door in Level 0.\n\nOlder surveys describe concrete storage with running water. The records have not been reconciled.",
+		text = "Teams that made it through Level 0's exit report a vast, abandoned shopping floor: aisles, checkouts and flickering adverts.\n\nThere is no direct route from dispatch. Level 1 is reached only through the EXIT door in Level 0.\n\nAn early survey identified the shopping floor as storage. Later crews confirmed the checkout lanes.",
 		sources = { "Lobby.Config", "levels_index.txt" }, related = { "lvl_index", "lvl_0" } },
 	{ id = "l1_host", title = "The Host", category = "level1", status = "reported", updated = U, spoiler = true, need = { sealed = true },
 		hint = "No crew record has been filed here yet.",

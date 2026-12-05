@@ -27,6 +27,35 @@ local records = {} -- [userId] = { lives, escapes, lastReward }
 local deathHandled = setmetatable({}, { __mode = "k" }) -- [character] = true
 local pending = {} -- [Player] = true while a respawn is scheduled
 local gameOver = false
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local StoryTransfer = require(script.Parent:WaitForChild("StoryTransfer"))
+
+local dispatch = Instance.new("RemoteEvent")
+dispatch.Name = "ReturnToDispatch"
+local returning = {}
+local function dispatchFailed(player)
+	returning[player] = nil
+	if player.Parent == Players then
+		noticeRemote:FireClient(player, "Exit", "TRANSFER FAILED", "You can stay for the rewind.", 3)
+		dispatch:FireClient(player, "Return failed")
+	end
+end
+dispatch.OnServerEvent:Connect(function(player)
+	if returning[player] or not gameOver then return end
+	if RunService:IsStudio() then
+		dispatch:FireClient(player, "Studio preview")
+		return
+	end
+	returning[player] = true
+	local ok = pcall(StoryTransfer.dispatch, TeleportService, function() return Instance.new("TeleportOptions") end, Config.DispatchPlaceId, player)
+	if not ok then dispatchFailed(player) end
+end)
+TeleportService.TeleportInitFailed:Connect(function(player, _, _, placeId)
+	if placeId == Config.DispatchPlaceId and returning[player] then dispatchFailed(player) end
+end)
+Players.PlayerRemoving:Connect(function(player) returning[player] = nil end)
+dispatch.Parent = level0:WaitForChild("Remotes")
 
 local function serverNow()
 	return workspace:GetServerTimeNow()
