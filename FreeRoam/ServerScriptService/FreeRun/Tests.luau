@@ -250,6 +250,39 @@ function Tests.clipping(): (number, { string })
 	return built, out
 end
 
+-- Each PipeRun combines two small hanger rods and its low flanges in one mesh.
+-- The paired light also shares one mesh across two panels. Whole-mesh bounds
+-- cannot tell whether a rod actually passes through the face of a fixture.
+local function checkPipeFixtures(m: Model, issues: { string }, directions: { [string]: boolean })
+	local pipes: { CFrame } = {}
+	local lights: { CFrame } = {}
+	for _, child in m:GetChildren() do
+		if not child:IsA("Model") then continue end
+		if child.Name == "PipeRun" then table.insert(pipes, child:GetPivot()) end
+		if child.Name == "L0TrofferPair" then table.insert(lights, child:GetPivot()) end
+	end
+	-- Values are the Blender geometry in studs. The rolled lip is slightly
+	-- wider than the acrylic. Allow another .02 studs beyond the rod edges.
+	local halfLength = 1.251 / .28 / 2 + .06 + .02
+	local halfWidth = .642 / .28 / 2 + .06 + .02
+	for _, pipe in pipes do
+		for _, offset in { -3, 3 } do
+			local base = pipe:PointToWorldSpace(Vector3.new(offset, .55, 0))
+			local top = pipe:PointToWorldSpace(Vector3.new(offset, 1.95, 0))
+			for _, light in lights do
+				local point = light:PointToObjectSpace(top)
+				if math.abs(point.Z) > 10 or math.abs(point.X) > 10 then continue end
+				local axis = if math.abs(pipe.RightVector.X) > .9 then "X" else "Z"
+				directions[axis] = true
+				if top.Y < light.Y - .42 or base.Y > light.Y - .014 then continue end
+				if math.abs(point.Z) < halfWidth and math.abs(math.abs(point.X) - 2.6) < halfLength then
+					table.insert(issues, ("%s: pipe hanger at %s crosses troffer at %s"):format(m.Name, tostring(top), tostring(light.Position)))
+				end
+			end
+		end
+	end
+end
+
 local function checkCeilingPanels(m: Model, issues: { string })
 	local ceilings: { BasePart } = {}
 	local panels: { BasePart } = {}
@@ -286,9 +319,12 @@ function Tests.placement(): { string }
 	local Builder = require(script.Parent.Builder)
 	local issues = {}
 	local positions: { Vector3 } = {}
-	for _, key in { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { 7, 3 }, { 6, 3 }, { 7, 2 }, { 6, 2 } } do
+	local pipeDirections: { [string]: boolean } = {}
+	for _, key in { { 0, 0 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { 7, 3 }, { 6, 3 }, { 7, 2 }, { 6, 2 },
+		{ -4, -2 }, { -2, 2 }, { 12, 8 }, { 5, -5 }, { 0, 6 } } do
 		local m = Builder.buildChunk(1847, key[1], key[2], { relays = {}, revealed = {} })
 		checkCeilingPanels(m, issues)
+		checkPipeFixtures(m, issues, pipeDirections)
 		if key[1] == 0 and key[2] == 0 then
 			local station = m:GetAttribute("StationPos") :: Vector3
 			local anchor = Vector3.new(station.X - 5, 0, station.Z - 9)
@@ -324,6 +360,7 @@ function Tests.placement(): { string }
 		m:Destroy()
 		task.wait()
 	end
+	if not pipeDirections.X or not pipeDirections.Z then table.insert(issues, "seed 1847: missing a pipe/fixture orientation in sampled chunks") end
 	if #positions == 0 then table.insert(issues, "seed 1847: no surviving teddy-and-shoe scene in sampled chunks") end
 	return issues
 end

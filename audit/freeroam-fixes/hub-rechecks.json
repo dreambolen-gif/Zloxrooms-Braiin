@@ -1,0 +1,48 @@
+{
+  "supplementary": [
+    {
+      "beams": true,
+      "p50": 66.6567012667656,
+      "chunks": 25,
+      "p95": 69.11890208721161,
+      "cam": "39.5, 4.800000190734863, 27.5",
+      "cpu50": 32.40179643034935,
+      "mem": 2095.09765625,
+      "gpu50": 0
+    },
+    {
+      "beams": false,
+      "p50": 66.49059802293777,
+      "chunks": 25,
+      "p95": 69.65120136737823,
+      "cam": "39.5, 4.800000190734863, 27.5",
+      "cpu50": 32.784901559352875,
+      "mem": 1981.3125,
+      "gpu50": 0
+    },
+    {
+      "beams": true,
+      "p50": 66.68909639120102,
+      "chunks": 25,
+      "p95": 68.35170090198517,
+      "cam": "39.5, 4.800000190734863, 27.5",
+      "cpu50": 32.993000000715256,
+      "mem": 1973.2890625,
+      "gpu50": 0
+    }
+  ],
+  "finalHub": {
+    "lights": 1393,
+    "meshes": 22761,
+    "casters": 5520,
+    "medianMs": 36.29659861326218,
+    "frames": 120,
+    "enabledLights": 110,
+    "p95Ms": 39.39950093626976,
+    "shadowLights": 3,
+    "memoryMB": 3274.44140625,
+    "chunks": 25,
+    "parts": 29317
+  },
+  "method": "Each area sample in play-samples.json used 40 RenderStepped intervals. Warm beam comparison alternated Visible true/false/true in disposable Play. Final hub uses the final generator after pipe clearance repair."
+}

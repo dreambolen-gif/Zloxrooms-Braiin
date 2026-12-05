@@ -629,6 +629,7 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 		else wallPiece(ctx, "Z", f[1] * CELL, f[2] * CELL, (f[2] + 1) * CELL, 0, r.h) end
 	end
 
+	local litRooms: { [number]: boolean } = {}
 	for _, l in ipairs(c.lights) do
 		local r = c.rooms[c.cell[Maze.idx(l[1], l[2])]]
 		local lx, lz = (l[1] + .5) * CELL, (l[2] + .5) * CELL
@@ -639,6 +640,7 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 			if (math.abs(lx - hx - 18) < 9 and math.abs(lz - hz - 18) < 9) or (math.abs(lx - hx + 14) < 9 and math.abs(lz - hz - 10) < 6) then continue end
 		end
 		troffer(ctx, lx, r.h, lz, l[3], pal.light, l[1] % 4 == 0 and l[2] % 4 == 0)
+		litRooms[r.id] = true
 		if l[3] == 0 and decor(ctx, l[1] * N + l[2]) < .15 then
 			kitMesh(ctx, "L0Vent", CFrame.new((l[1] + .5) * CELL + 6, r.h - .15, (l[2] + .5) * CELL) * CFrame.Angles(math.pi, 0, 0))
 		end
@@ -654,10 +656,13 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 			-- clearances. Joining flanges meet end-to-end instead of telescoping.
 			local a, b = if r.w == 1 then za else xa, if r.w == 1 then zb else xb
 			local n = math.floor((b - a) / 12 + .5)
+			-- North/south hangers share the long axis of the troffers. At 4.7
+			-- the rod clears the enamel lip by .09 and the pipe flanges by .10.
+			local secondX = xa + (if litRooms[r.id] then 4.7 else 5.2)
 			for k = 1, n - 1 do
 				local m = a + k * 12
 				-- These Blender hangers extend 1.95 studs above the pipe axis.
-				if r.w == 1 then prop(ctx, "PipeRun", xa + 3, m, 90, r.h - 1.96); prop(ctx, "PipeRun", xa + 5.2, m, 90, r.h - 1.96)
+				if r.w == 1 then prop(ctx, "PipeRun", xa + 3, m, 90, r.h - 1.96); prop(ctx, "PipeRun", secondX, m, 90, r.h - 1.96)
 				else prop(ctx, "PipeRun", m, za + 3, 0, r.h - 1.96); prop(ctx, "PipeRun", m, za + 5.2, 0, r.h - 1.96) end
 			end
 		end
