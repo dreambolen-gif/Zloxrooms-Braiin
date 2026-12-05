@@ -1,0 +1,33 @@
+{
+  "name": "MallStorefrontBay",
+  "units": "studs",
+  "file": "MallStorefrontBay.glb",
+  "metresPerStud": 0.28,
+  "localSize": [11.8, 10.5, 0.85],
+  "localBoundsMin": [-5.9, 0, -0.85],
+  "localBoundsMax": [5.9, 10.5, 0],
+  "pivot": [0, 0, 0],
+  "front": [0, 0, -1],
+  "mount": "Center the rear floor pivot on the aisle-side face of a closed, collidable wall. Allow 0.85 studs of relief into the aisle.",
+  "parts": {
+    "MallStorefrontBay__Frame": {
+      "center": [0, 5.25, -0.425],
+      "size": [11.8, 10.5, 0.85],
+      "triangles": 7680,
+      "primaryPartPivotOffsetIfRecentered": [0, -5.25, 0.425]
+    },
+    "MallStorefrontBay__Glass": {
+      "center": [-3.565, 4.6825, -0.425],
+      "size": [3.577, 6.742, 0.024],
+      "triangles": 176,
+      "gltfOpacity": 0.34
+    }
+  },
+  "collision": {
+    "providedBy": "Existing solid generator wall",
+    "visualCollisionFidelity": "Box",
+    "visualCanCollide": false,
+    "visualCanTouch": false,
+    "visualCanQuery": false
+  }
+}
