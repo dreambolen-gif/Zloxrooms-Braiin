@@ -5,7 +5,6 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
-local MemoryStoreService = game:GetService("MemoryStoreService")
 local TweenService = game:GetService("TweenService")
 
 local FR = RS:WaitForChild("FreeRun")
@@ -90,7 +89,10 @@ local onRelaySlot, onRelayEngage, onStation -- forward declarations
 
 local function decorate(entry: Active)
 	local m = entry.model
-	for _, d in ipairs(m:GetDescendants()) do
+	-- Ordinary hall chunks contain no server prompts. Avoid walking their entire prop hierarchy.
+	local interactive = m:GetAttribute("Station") or m:GetAttribute("Relay")
+	local descendants = if interactive then m:GetDescendants() else {}
+	for _, d in ipairs(descendants) do
 		if not d:IsA("BasePart") then continue end
 		if d.Name == "SurveyConsole" then
 			local pp = Instance.new("ProximityPrompt")
@@ -165,14 +167,15 @@ local function unload(key: string)
 end
 
 type Want = { cx: number, cz: number, dist: number }
-local function wantsAround(pos: Vector3, radius: number, out: { [string]: Want })
+local function wantsAround(pos: Vector3, radius: number, out: { [string]: Want }, maxDistance: number?)
 	local pcx, pcz = Maze.chunkAt(pos.X, pos.Z)
 	for cx = pcx - radius, pcx + radius do
 		for cz = pcz - radius, pcz + radius do
 			local key = Maze.key(cx, cz)
 			local dx = math.max(0, math.abs((cx + .5) * CHUNK - pos.X) - CHUNK / 2)
 			local dz = math.max(0, math.abs((cz + .5) * CHUNK - pos.Z) - CHUNK / 2)
-			local dist = math.max(dx, dz)
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if maxDistance and dist > maxDistance then continue end
 			local prev = out[key]
 			if not prev or dist < prev.dist then out[key] = { cx = cx, cz = cz, dist = dist } end
 		end
@@ -194,7 +197,7 @@ local function streamStep()
 	local want: { [string]: Want } = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		local pos = charPos(p)
-		if pos then wantsAround(pos, Config.LOAD_RADIUS, want) end
+		if pos then wantsAround(pos, Config.LOAD_RADIUS, want, Config.PREFETCH_STUDS) end
 	end
 	if Run.rally then wantsAround(Run.rally.pos, 0, want) end
 	local missing = {}
@@ -204,8 +207,11 @@ local function streamStep()
 	end
 	table.sort(missing, function(x, y) return x.dist < y.dist end)
 	local built = 0
+	local started = os.clock()
 	for _, w in ipairs(missing) do
 		if built >= Config.BUILD_PER_STEP then break end
+		-- Always finish a chunk. Defer the next one if generation already used a frame.
+		if built > 0 and os.clock() - started >= 1 / 120 then break end
 		if activeCount >= Config.MAX_ACTIVE_BLOCKS and w.dist > 0 then break end -- budget: keep only the chunks players stand in
 		build(w.cx, w.cz)
 		built += 1
@@ -484,7 +490,18 @@ end
 Players.PlayerAdded:Connect(onPlayer)
 for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayer, p) end
 
+local returning: { [Player]: boolean } = {}
+local function returnFailed(p: Player, message: string)
+	returning[p] = nil
+	if p.Parent == Players then
+		tell(p, { type = "toast", kind = "warn", text = "Return to the Lobby failed: " .. message })
+	end
+end
+TeleportService.TeleportInitFailed:Connect(function(p, _, message, placeId)
+	if placeId == Config.LOBBY_PLACE_ID and returning[p] then returnFailed(p, message) end
+end)
 Players.PlayerRemoving:Connect(function(p)
+	returning[p] = nil
 	Run.votes[p] = nil
 	lastPing[p], lastAction[p], lastRegroup[p], lastRegion[p] = nil, nil, nil, nil
 	task.defer(function()
@@ -559,11 +576,15 @@ ActionRemote.OnServerEvent:Connect(function(p, msg)
 		end
 	elseif msg.type == "leave" then
 		if RunService:IsStudio() then return tell(p, { type = "toast", kind = "warn", text = "End session teleports to the Lobby in a live server (not in Studio)." }) end
+		if returning[p] then return end
+		returning[p] = true
 		task.spawn(function()
-			-- leaving on purpose closes this player's Lobby rejoin route (Lobby Config.ExpeditionMap)
-			pcall(function() MemoryStoreService:GetHashMap("Site0Expeditions_v1"):RemoveAsync(tostring(p.UserId)) end)
-			local ok, err = pcall(function() TeleportService:TeleportAsync(Config.LOBBY_PLACE_ID, { p }) end)
-			if not ok then tell(p, { type = "toast", kind = "warn", text = "Return to the Lobby failed: " .. tostring(err) }) end
+			local ok, err = pcall(function()
+				local options = Instance.new("TeleportOptions")
+				options:SetTeleportData({ kind = "freeRoamEnded", serverId = game.PrivateServerId })
+				TeleportService:TeleportAsync(Config.LOBBY_PLACE_ID, { p }, options)
+			end)
+			if not ok then returnFailed(p, tostring(err)) end
 		end)
 	end
 end)

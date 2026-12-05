@@ -28,6 +28,8 @@ Config.STATION_SPACING = 12 -- blocks between rally stations (~4-6 min of travel
 
 -- Streaming budget (server). Blocks within LOAD_RADIUS of any player are built.
 Config.LOAD_RADIUS = 2
+-- Keep a full movement/encounter buffer around each player without building distant corners.
+Config.PREFETCH_STUDS = 204
 Config.MAX_ACTIVE_BLOCKS = 140
 Config.UNLOAD_GRACE = 8 -- seconds a block stays after nobody needs it
 Config.BUILD_PER_STEP = 3

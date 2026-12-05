@@ -1,0 +1,104 @@
+{
+  "bytes": 204687,
+  "positiveEdgePortals": 1238,
+  "rare": 5,
+  "len": 142680,
+  "rooms": 44591,
+  "counts": {
+    "backrooms": 229,
+    "maintenance": 22,
+    "utilities": 8,
+    "mall": 21,
+    "service": 5,
+    "research": 11,
+    "storage": 9,
+    "hub": 1,
+    "residential": 35,
+    "medical": 12,
+    "filtration": 16,
+    "maze": 30
+  },
+  "walk": 90191,
+  "anomalies": [
+    {
+      "room": 13,
+      "name": "Endless Ceiling",
+      "chunk": [
+        -6,
+        0
+      ],
+      "cell": [
+        2,
+        1
+      ],
+      "size": [
+        2,
+        2
+      ]
+    },
+    {
+      "room": 50,
+      "name": "Crawlspace",
+      "chunk": [
+        -6,
+        5
+      ],
+      "cell": [
+        8,
+        1
+      ],
+      "size": [
+        2,
+        3
+      ]
+    },
+    {
+      "room": 18,
+      "name": "Endless Ceiling",
+      "chunk": [
+        1,
+        8
+      ],
+      "cell": [
+        4,
+        4
+      ],
+      "size": [
+        2,
+        2
+      ]
+    },
+    {
+      "room": 36,
+      "name": "Flooded Room",
+      "chunk": [
+        4,
+        -9
+      ],
+      "cell": [
+        6,
+        5
+      ],
+      "size": [
+        2,
+        2
+      ]
+    },
+    {
+      "room": 41,
+      "name": "Flooded Room",
+      "chunk": [
+        7,
+        -4
+      ],
+      "cell": [
+        5,
+        5
+      ],
+      "size": [
+        2,
+        3
+      ]
+    }
+  ]
+}

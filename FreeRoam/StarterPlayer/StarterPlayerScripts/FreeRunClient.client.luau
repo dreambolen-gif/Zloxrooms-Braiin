@@ -290,7 +290,7 @@ local logPanel = makePanel("LogPanel", 560, 560, .8)
 header(logPanel.frame, "SURVEY LOG")
 local logScroll = scroller(logPanel.frame, UDim2.fromOffset(8, 52), UDim2.new(1, -16, 1, -116))
 newLogHost(logScroll)
-button(logPanel.frame, "CLOSE", C.Amber, function() setOpen(logPanel, false) end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(1, -16, 0, 48) })
+button(logPanel.frame, "CLOSE", C.Amber, function() setOpen(logPanel, false) end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(.5, 4, 1, -8), Size = UDim2.new(.5, -12, 0, 48) })
 
 ---------------------------------------------------------------- lore terminals (CRTs left running, see Dressing.terminal)
 local Lore = require(FR:WaitForChild("Lore"))
@@ -336,6 +336,24 @@ local stationPanel = makePanel("StationPanel", 620, 700, .92)
 local stationHeader = header(stationPanel.frame, "SURVEY LOG")
 local stationBody = scroller(stationPanel.frame, UDim2.fromOffset(8, 52), UDim2.new(1, -16, 1, -60))
 
+local mapPanel = makePanel("SurveyMapPanel", 680, 630, .92)
+local mapReturn: Panel? = nil
+local function closeMap()
+	setOpen(mapPanel, false)
+	if mapReturn then setOpen(mapReturn, true) end
+	mapReturn = nil
+end
+local survey = require(FR:WaitForChild("SurveyMap")).new(mapPanel.frame, closeMap)
+local function openMap(origin: Panel?)
+	if origin then setOpen(origin, false) end
+	mapReturn = origin
+	setOpen(mapPanel, true)
+	survey.open()
+end
+button(logPanel.frame, "MAP [M]", C.Green, function() openMap(logPanel) end, {
+	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.new(.5, -12, 0, 48),
+})
+
 local stationData = { callsign = "-", seed = "-", region = "-", rally = "-", crew = 1, votes = 0, voteText = "" }
 local stationInfo = new("TextLabel", {
 	LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Font = FONT, TextSize = 18,
@@ -357,6 +375,7 @@ local function act(msg: { [string]: any }) ActionRemote:FireServer(msg) end
 local function stationButton(order: number, txt: string, color: Color3?, cb: () -> ()): TextButton
 	return button(stationBody, txt, color, cb, { LayoutOrder = order })
 end
+stationButton(0, "SURVEY MAP [M]", C.Green, function() openMap(stationPanel) end)
 stationButton(2, "CONTINUE", C.Green, function() setOpen(stationPanel, false) end)
 stationButton(3, "REQUEST REGROUP", C.Amber, function() act({ type = "regroup" }) end)
 stationButton(4, "SAME SEED", C.Text, function() act({ type = "vote", choice = "same" }) end)
@@ -427,6 +446,8 @@ end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Siz
 button(regroupPanel.frame, "STAY", C.Amber, closeRegroup, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.new(.5, -18, 0, 52), ZIndex = 11 })
 
 local function closeAllPanels()
+	mapReturn = nil
+	setOpen(mapPanel, false)
 	setOpen(logPanel, false)
 	setOpen(stationPanel, false)
 	closeRegroup()
@@ -436,6 +457,7 @@ end
 local touch = UIS.TouchEnabled
 
 local function toggleLog()
+	if mapPanel.frame.Visible then closeMap(); return end
 	if stationPanel.frame.Visible then return end
 	setOpen(logPanel, not logPanel.frame.Visible)
 end
@@ -521,17 +543,21 @@ sendPing = function(kind: string)
 end
 
 ---------------------------------------------------------------- audio: zone detection + beds
-local THEMES = { office = true, mall = true, school = true, reservoir = true, relay = true, seam = true }
 local TINTS = {
 	office = Color3.fromRGB(178, 168, 146), seam = Color3.fromRGB(178, 168, 146), reservoir = Color3.fromRGB(170, 200, 205),
-	mall = Color3.fromRGB(190, 200, 196), school = Color3.fromRGB(200, 200, 190), relay = Color3.fromRGB(150, 180, 170),
+	hub = Color3.fromRGB(190, 200, 196), school = Color3.fromRGB(200, 200, 190), relay = Color3.fromRGB(150, 180, 170),
+	medical = Color3.fromRGB(183, 196, 186), research = Color3.fromRGB(148, 169, 179), mall = Color3.fromRGB(198, 186, 171),
+	service = Color3.fromRGB(183, 187, 177),
 }
-local CARPET = { office = true, seam = true }
+local CARPET = { office = true, seam = true, service = true, hub = true }
 -- per-region colour grade (ColorCorrection tint, saturation) and haze density: warm Level 0, cool utilities, green-cyan filtration
 local GRADES = {
 	office = { Color3.fromRGB(255, 249, 236), -.14, .11 }, seam = { Color3.fromRGB(255, 249, 236), -.14, .11 },
-	mall = { Color3.fromRGB(255, 244, 226), -.08, .1 }, school = { Color3.fromRGB(246, 248, 240), -.12, .09 },
+	hub = { Color3.fromRGB(255, 244, 226), -.08, .1 }, school = { Color3.fromRGB(246, 248, 240), -.12, .09 },
 	reservoir = { Color3.fromRGB(226, 248, 244), -.14, .16 }, relay = { Color3.fromRGB(222, 234, 255), -.2, .2 },
+	medical = { Color3.fromRGB(244, 249, 242), -.15, .08 }, research = { Color3.fromRGB(230, 240, 249), -.16, .09 },
+	mall = { Color3.fromRGB(249, 241, 229), -.12, .085 },
+	service = { Color3.fromRGB(248, 249, 241), -.16, .085 },
 }
 
 local function themeBelow(from: Vector3, ignore: Instance, dist: number): string?
@@ -540,17 +566,18 @@ local function themeBelow(from: Vector3, ignore: Instance, dist: number): string
 	params.FilterDescendantsInstances = { ignore, localFolder }
 	local hit = workspace:Raycast(from, Vector3.new(0, -dist, 0), params)
 	if not hit then return nil end
-	local part = hit.Instance
-	local t = part:GetAttribute("Theme")
-	if t == nil then
-		local m = part:FindFirstAncestorOfClass("Model")
-		t = m and m:GetAttribute("Theme")
+	local surface: Instance? = hit.Instance
+	while surface and surface ~= workspace do
+		local theme = surface:GetAttribute("Theme")
+		if type(theme) == "string" and TINTS[theme] then return theme end
+		surface = surface.Parent
 	end
-	return if type(t) == "string" and THEMES[t] then t else "office"
+	return "office"
 end
 
 local BED_SPECS = {
 	office = { { "AirHum", .35, 1.0 }, { "Buzz", .06, .9 }, { "Hum", .18, 1 } },
+	service = { { "AirHum", .27, .94 }, { "Buzz", .035, .86 } },
 	reservoir = { { "MachineRoom", .3, .7 }, { "AirHum", .18, 1.3 } },
 	mall = { { "AirHum", .3, .85 }, { "MachineRoom", .12, 1.1 } },
 	school = { { "AirHum", .3, .95 } },
@@ -577,6 +604,9 @@ for theme, specs in BED_SPECS do
 	layers[theme] = list
 end
 layers.seam = layers.office -- same clips, no restart when crossing office <-> seam
+layers.hub = layers.mall
+layers.medical = layers.school
+layers.research = layers.relay
 
 local duck, duckTarget = 1, 1
 local nextDip = os.clock() + fxRng:NextNumber(90, 180)
@@ -963,6 +993,8 @@ local function noteSummary(sum: any)
 end
 
 handlers.station = function(msg)
+	mapReturn = nil
+	setOpen(mapPanel, false)
 	noteSummary(msg.summary)
 	if type(msg.summary) == "table" and type(msg.summary.log) == "table" then
 		-- authoritative copy: replace so a late joiner or a missed entry still shows everything
@@ -985,6 +1017,7 @@ handlers.votes = function(msg)
 end
 
 handlers.run = function(msg)
+	survey.reset(if type(msg.summary) == "table" then tonumber(msg.summary.seed) else nil)
 	noteSummary(msg.summary)
 	logEntries = {}
 	renderLogs()
@@ -1058,6 +1091,12 @@ UIS.InputBegan:Connect(function(input, gp)
 	elseif k == Enum.KeyCode.X then sendPing("danger")
 	elseif k == Enum.KeyCode.C then sendPing("regroup")
 	elseif k == Enum.KeyCode.L then toggleLog()
+	elseif k == Enum.KeyCode.M then
+		if mapPanel.frame.Visible then closeMap()
+		elseif stationPanel.frame.Visible then openMap(stationPanel)
+		elseif logPanel.frame.Visible then openMap(logPanel)
+		elseif not anyPanelOpen() then openMap(nil) end
+	elseif (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) and mapPanel.frame.Visible then closeMap()
 	elseif (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) and anyPanelOpen() then closeAllPanels()
 	end
 end)
@@ -1115,6 +1154,7 @@ RunService.Heartbeat:Connect(function(dt)
 	zoneAcc += dt
 	if zoneAcc >= .5 and hrp and ch then
 		zoneAcc = 0
+		survey.sample(workspace:GetAttribute("FreeRunSeed"), hrp.Position)
 		setZone(themeBelow(hrp.Position, ch, 20) or currentZone, hrp)
 	end
 end)

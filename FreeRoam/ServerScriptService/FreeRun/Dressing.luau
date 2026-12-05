@@ -50,10 +50,14 @@ local MIX: { [string]: { { string | number } } } = {
 	maintenance = { { "hazard", 4 }, { "supplies", 2 }, { "survey", 1 }, { "lockers", 2 }, { "terminal", 1 } },
 	residential = { { "camp", 4 }, { "desk", 2 }, { "lost", 2 }, { "water", 1 }, { "lockers", 2 }, { "lounge", 2 }, { "terminal", 1 } },
 	service = { { "desk", 3 }, { "cabinets", 3 }, { "supplies", 2 }, { "lockers", 2 }, { "vending", 1 }, { "terminal", 1 } },
+	medical = { { "cart", 4 }, { "cabinets", 2 }, { "water", 2 }, { "desk", 1 } },
+	research = { { "survey", 3 }, { "terminal", 2 }, { "desk", 2 }, { "cabinets", 1 } },
+	mall = { { "lounge", 2 }, { "vending", 2 }, { "hazard", 1 }, { "water", 1 } },
 }
 local SMALL = { lost = true, hazard = true, survey = true, terminal = true }
 local CORRIDOR_MIX = { { "lost", 2 }, { "hazard", 2 }, { "survey", 1 }, { "terminal", 1 } } -- corridors only fit the small groups
-local DENSITY = { backrooms = .6, maze = .35, hub = 1.3, storage = 1, utilities = .9, filtration = .8, maintenance = 1, residential = 1.2, service = 1 }
+local DENSITY = { backrooms = .6, maze = .35, hub = 1.3, storage = 1, utilities = .9, filtration = .8, maintenance = 1, residential = 1.2, service = 1,
+	medical = .48, research = .42, mall = .35 }
 -- Flat wall decor for spots no vignette took: { name, v (half thickness off the wall), extra rot, y, weight }.
 -- Fake locked doors, clocks and radiators break up long wallpaper runs the way Level 0 photos do.
 -- Blender modules (L0Outlet, L0WallVent) pivot on their back face, so v = 0 and y is their centre height.

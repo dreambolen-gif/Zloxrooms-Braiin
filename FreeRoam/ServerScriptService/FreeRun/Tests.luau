@@ -181,6 +181,104 @@ function Tests.buildSmoke(): { string }
 	return out
 end
 
+local function checkWingDoorways(m: Model, c: Maze.Chunk, room: Maze.Room, out: { string })
+	local origin = Maze.origin(c.cx, c.cz)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { m }
+	params.RespectCanCollide = true
+	local function opening(i: number, j: number, di: number, dj: number)
+		local passable = false
+		for _, n in Maze.neighbours(c.seed, c.cx, c.cz, i, j) do
+			local dx = (n[1] - c.cx) * N + n[3] - i
+			local dz = (n[2] - c.cz) * N + n[4] - j
+			if dx == di and dz == dj then passable = true; break end
+		end
+		if not passable then return end
+		local face = origin + Vector3.new((i + .5 + di / 2) * Maze.CELL, 3, (j + .5 + dj / 2) * Maze.CELL)
+		local inward = Vector3.new(-di, 0, -dj)
+		local box = CFrame.lookAt(face + inward * 2.6, face + inward * 4)
+		for _, obstacle in workspace:GetPartBoundsInBox(box, Vector3.new(3.6, 4.8, 4.8), params) do
+			table.insert(out, ("%s %s doorway (%d,%d) blocked by %s"):format(c.region, m.Name, i, j, obstacle:GetFullName()))
+		end
+	end
+	for i = room.x, room.x + room.w - 1 do
+		opening(i, room.z, 0, -1)
+		opening(i, room.z + room.d - 1, 0, 1)
+	end
+	for j = room.z, room.z + room.d - 1 do
+		opening(room.x, j, -1, 0)
+		opening(room.x + room.w - 1, j, 1, 0)
+	end
+end
+
+-- Exercise one real landmark from every new wing, even when the hub's immediate
+-- clipping-test window contains only familiar halls. Kit imports are optional.
+function Tests.wings(): { string }
+	local out = {}
+	local Builder = require(script.Parent.Builder)
+	local kit = game.ServerStorage:FindFirstChild("FreeRunPropKit")
+	local wingModels: { [string]: { string } } = {
+		medical = { "MedicalExamCouch", "AsylumBed", "MedicalVitalsCart", "AsylumCart" },
+		research = { "ResearchObservationBay", "Desk" },
+		mall = { "MallStorefrontBay", "L0Table" },
+	}
+	local checked: { [string]: boolean } = {}
+	local remaining = 3
+	for radius = 0, 30 do
+		for cx = -radius, radius do
+			for cz = -radius, radius do
+				if math.max(math.abs(cx), math.abs(cz)) ~= radius then continue end
+				local region = Maze.region(1847, cx, cz)
+				if checked[region] or not wingModels[region] then continue end
+				local c = Maze.chunk(1847, cx, cz)
+				local found = false
+				for _, room in c.rooms do if room.kind == region .. "_hall" then found = true; break end end
+				if not found then continue end
+				checked[region] = true
+				remaining -= 1
+				local m = Builder.buildChunk(1847, cx, cz, { relays = {}, revealed = {} })
+				local where = ("%s %s"):format(region, m.Name)
+				local hall: Maze.Room? = nil
+				for _, r in c.rooms do if r.kind == region .. "_hall" then hall = r; break end end
+				local floor = m:FindFirstChild("Floor")
+				if m:GetAttribute("Theme") ~= region or not floor or floor:GetAttribute("Theme") ~= region or not hall then
+					table.insert(out, where .. ": missing or mislabelled wing or hall")
+				else
+					local room = hall
+					local function inHall(name: string): number
+						local total = 0
+						for _, p in m:GetChildren() do
+							if p.Name ~= name or not (p:IsA("BasePart") or p:IsA("Model")) then continue end
+							local pos = p:GetPivot().Position - Maze.origin(cx, cz)
+							if pos.X > room.x * Maze.CELL and pos.X < (room.x + room.w) * Maze.CELL
+								and pos.Z > room.z * Maze.CELL and pos.Z < (room.z + room.d) * Maze.CELL then total += 1 end
+						end
+						return total
+					end
+					local names = wingModels[region]
+					for j = 1, #names, 2 do
+						local primary, fallback = names[j], names[j+1]
+						local expected = if kit and kit:FindFirstChild(primary, true) then primary else fallback
+						if inHall(expected) == 0 then table.insert(out, where .. ": no " .. expected .. " in its landmark") end
+					end
+					if region == "mall" and inHall("L0Table") < 2 then table.insert(out, where .. ": missing dining island") end
+					m.Parent = workspace
+					local ok, err = pcall(checkWingDoorways, m, c, room, out)
+					if not ok then table.insert(out, where .. ": doorway test error " .. tostring(err)) end
+				end
+				m:Destroy()
+				task.wait()
+			end
+		end
+		if remaining == 0 then break end
+	end
+	for region in wingModels do
+		if not checked[region] then table.insert(out, "seed 1847: no " .. region .. " within 30 chunks of hub") end
+	end
+	return out
+end
+
 -- Clipping: kit props that sit inside walls, pillars or other props (boxes shrunk to 85%, so touching is fine).
 function Tests.clipping(): (number, { string })
 	local Builder = require(script.Parent.Builder)
@@ -382,6 +480,7 @@ function Tests.all(): string
 	section(("connectivity (%d cells, %.1f loops per chunk)"):format(cells, loops / chunks), all)
 	if loops / chunks < 1 then table.insert(lines, "  too few loops") end
 	section("regions", Tests.regions())
+	section("destination wings", Tests.wings())
 	section("placement", Tests.placement())
 	local b = Tests.buildSmoke()
 	table.insert(lines, "build: " .. table.remove(b, 1))

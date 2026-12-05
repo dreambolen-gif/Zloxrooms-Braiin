@@ -28,18 +28,30 @@ local PALETTES: { [string]: Palette } = {
 		ceiling = Color3.fromRGB(245, 250, 241), ceilTex = Config.Assets.CeilingTile, grid = true, light = Color3.fromRGB(255, 244, 214),
 		trim = Color3.fromRGB(150, 120, 70), accent = Color3.fromRGB(196, 150, 40) },
 	-- hub: stained yellow concrete and polished floor (base-camp reference), warm light
-	mall = { wall = Color3.fromRGB(184, 160, 96), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(132, 112, 78),
+	hub = { wall = Color3.fromRGB(184, 160, 96), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(132, 112, 78),
 		floorMat = Enum.Material.SmoothPlastic, ceiling = Color3.fromRGB(206, 196, 160), ceilTex = Config.Assets.CeilingTile, grid = true,
 		light = Color3.fromRGB(255, 239, 213), trim = Color3.fromRGB(96, 80, 50), accent = Color3.fromRGB(230, 190, 90) },
 	school = { wall = Color3.fromRGB(198, 200, 176), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(190, 190, 178),
 		floorMat = Enum.Material.CeramicTiles, ceiling = Color3.fromRGB(220, 222, 214), ceilTex = Config.Assets.CeilingTile, grid = true,
 		light = Color3.fromRGB(255, 236, 205), trim = Color3.fromRGB(120, 140, 110), accent = Color3.fromRGB(150, 180, 120) },
-	reservoir = { wall = Color3.fromRGB(232, 228, 210), wallMat = Enum.Material.CeramicTiles, floor = Color3.fromRGB(226, 222, 204),
-		floorMat = Enum.Material.CeramicTiles, ceiling = Color3.fromRGB(230, 232, 228), light = Color3.fromRGB(214, 245, 236),
+	service = { wall = Color3.fromRGB(178, 174, 156), wallMat = Enum.Material.Plaster, floor = Color3.fromRGB(123, 117, 103),
+		floorMat = Enum.Material.Plastic, floorVar = "L0Carpet", ceiling = Color3.fromRGB(190, 187, 172), ceilTex = Config.Assets.CeilingTile, grid = true,
+		light = Color3.fromRGB(236, 235, 221), trim = Color3.fromRGB(88, 85, 75), accent = Color3.fromRGB(173, 160, 119) },
+	reservoir = { wall = Color3.fromRGB(153, 159, 149), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(94, 99, 92),
+		floorMat = Enum.Material.Concrete, ceiling = Color3.fromRGB(118, 125, 119), light = Color3.fromRGB(221, 235, 227),
 		trim = Color3.fromRGB(120, 190, 170), accent = Color3.fromRGB(90, 130, 170) },
 	relay = { wall = Color3.fromRGB(104, 108, 102), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(78, 80, 76),
 		floorMat = Enum.Material.Concrete, ceiling = Color3.fromRGB(90, 94, 90), light = Color3.fromRGB(214, 232, 255),
 		trim = Color3.fromRGB(40, 96, 74), accent = Color3.fromRGB(118, 255, 152) },
+	medical = { wall = Color3.fromRGB(173, 181, 168), wallMat = Enum.Material.Plaster, floor = Color3.fromRGB(120, 140, 134),
+		floorMat = Enum.Material.CeramicTiles, ceiling = Color3.fromRGB(211, 214, 204), ceilTex = Config.Assets.CeilingTile, grid = true,
+		light = Color3.fromRGB(236, 245, 231), trim = Color3.fromRGB(91, 107, 100), accent = Color3.fromRGB(143, 177, 161) },
+	research = { wall = Color3.fromRGB(111, 127, 133), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(76, 82, 83),
+		floorMat = Enum.Material.Concrete, ceiling = Color3.fromRGB(141, 149, 146), ceilTex = Config.Assets.CeilingTile, grid = true,
+		light = Color3.fromRGB(215, 231, 240), trim = Color3.fromRGB(58, 68, 69), accent = Color3.fromRGB(132, 168, 180) },
+	mall = { wall = Color3.fromRGB(176, 161, 144), wallMat = Enum.Material.Plaster, floor = Color3.fromRGB(163, 153, 143),
+		floorMat = Enum.Material.Marble, ceiling = Color3.fromRGB(205, 196, 179), ceilTex = Config.Assets.CeilingTile, grid = true,
+		light = Color3.fromRGB(249, 234, 216), trim = Color3.fromRGB(105, 91, 82), accent = Color3.fromRGB(195, 154, 99) },
 }
 Builder.PALETTES = PALETTES
 
@@ -536,21 +548,143 @@ local function office(ctx: Ctx, r: Maze.Room)
 	end
 end
 
--- Sector halls (Phase 1 dressing; the Blender sector kits replace these).
+-- The destination wings use the same room-relative fixtures when a hall rotates.
+-- The importer sets a floor pivot and a -Z front (a rear-edge pivot for shopfronts).
+local function wingKit(ctx: Ctx, name: string, location: CFrame): boolean
+	propKit = propKit or ServerStorage:FindFirstChild("FreeRunPropKit")
+	local template = propKit and propKit:FindFirstChild(name, true)
+	if not template or not (template:IsA("Model") or template:IsA("BasePart")) then return false end
+	local piece = template:Clone() :: PVInstance
+	piece:PivotTo(CFrame.new(ctx.origin) * location)
+	piece.Parent = ctx.model
+	return true
+end
+
+-- Local -Z points into the room. Openings and chunk portals never receive panels.
+local function closedWallCells(c: Maze.Chunk, r: Maze.Room, skipEnds: boolean, visit: (CFrame) -> ())
+	local xa, za, xb, zb = roomBounds(r)
+	local margin = if skipEnds then 1 else 0
+	local inset = T / 2 + .04
+	local function edge(side: string, k: number, x: number, z: number, yaw: number)
+		if closedSide(c, r, side, k) then visit(CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)) end
+	end
+	for i = r.x + margin, r.x + r.w - 1 - margin do
+		edge("S", i, (i + .5) * CELL, za + inset, 180)
+		edge("N", i, (i + .5) * CELL, zb - inset, 0)
+	end
+	for j = r.z + margin, r.z + r.d - 1 - margin do
+		edge("W", j, xa + inset, (j + .5) * CELL, -90)
+		edge("E", j, xb - inset, (j + .5) * CELL, 90)
+	end
+end
+
+local function wingRoom(ctx: Ctx, c: Maze.Chunk, r: Maze.Room, landmark: boolean)
+	local xa, za, xb, zb = roomBounds(r)
+	local yaw = if r.w >= r.d then 0 else 90
+	local origin = CFrame.new((xa + xb)/2, 0, (za + zb)/2) * CFrame.Angles(0, math.rad(yaw), 0)
+	local halfWidth = math.max(r.w, r.d) * CELL / 2
+	local halfDepth = math.min(r.w, r.d) * CELL / 2
+	local function at(u: number, v: number, rot: number): CFrame
+		return origin * CFrame.new(u, 0, v) * CFrame.Angles(0, math.rad(rot), 0)
+	end
+	local function stock(name: string, u: number, v: number, rot: number, height: number?): BasePart?
+		local p = at(u, v, rot).Position
+		return prop(ctx, name, p.X, p.Z, yaw + rot, height)
+	end
+	local function screenDesk(u: number, v: number)
+		local desk = stock("Desk", u, v, 0)
+		if desk then stock("CRT", u - .65, v, 0, desk.Position.Y + desk.Size.Y / 2) end
+	end
+	if c.region == "medical" then
+		-- Keep at least a six-stud circulation strip around equipment in the hall.
+		local line = if landmark then halfDepth - 10 else 0
+		local count = if landmark then 3 else 1
+		for bay = 1, count do
+			local u = if landmark then (bay - 2) * (halfWidth - 13) else -3
+			if not wingKit(ctx, "MedicalExamCouch", at(u, line, 180)) then stock("AsylumBed", u, line, 180) end
+			if not wingKit(ctx, "MedicalVitalsCart", at(u + 5, line + .5, 180)) then stock("AsylumCart", u + 5, line + .5, 180) end
+			if landmark and bay ~= 3 then wingKit(ctx, "MedicalPrivacyScreen", at(u - 5, line - 1, 90)) end
+		end
+		if landmark then
+			screenDesk(-halfWidth + 14, -halfDepth + 11)
+			stock("L0PlainChair", -halfWidth + 14, -halfDepth + 6.5, 180)
+			stock("AsylumCabinetA", halfWidth - 12, -halfDepth + 11, 0)
+		end
+	elseif c.region == "research" then
+		local v = if landmark then halfDepth - 12 else 0
+		local u = if landmark then -halfWidth + 17 else 0
+		local desired = at(u, v, 0)
+		local bay, nearest = desired, math.huge
+		closedWallCells(c, r, false, function(face)
+			local anchor = face * CFrame.new(0, 0, -2.24)
+			local dist = (anchor.Position - desired.Position).Magnitude
+			if dist < nearest then bay, nearest = anchor, dist end
+		end)
+		if not wingKit(ctx, "ResearchObservationBay", bay) then
+			screenDesk(u, v)
+			stock("L0Tripod", u + 6, v - 1, 180)
+		end
+		if landmark then
+			screenDesk(halfWidth - 15, -halfDepth + 13)
+			stock("FilingCabinet", halfWidth - 9, -halfDepth + 13, 0)
+			stock("L0PlainChair", halfWidth - 15, -halfDepth + 8.5, 180)
+		end
+	elseif c.region == "mall" then
+		-- Shopfronts only attach to closed stretches, never doors or portal cells.
+		-- Skip both end cells so perpendicular walls and corner trim stay clear.
+		local bays: { CFrame } = {}
+		closedWallCells(c, r, true, function(face) table.insert(bays, face) end)
+		table.sort(bays, function(a, b)
+			local da, db = (a.Position - origin.Position).Magnitude, (b.Position - origin.Position).Magnitude
+			if da ~= db then return da < db end
+			if a.X ~= b.X then return a.X < b.X end
+			return a.Z < b.Z
+		end)
+		local installed: { Vector3 } = {}
+		for _, bay in bays do
+			local clear = true
+			for _, other in installed do
+				if (bay.Position - other).Magnitude < 28 then clear = false; break end
+			end
+			if not clear then continue end
+			wingKit(ctx, "MallStorefrontBay", bay)
+			table.insert(installed, bay.Position)
+			if #installed >= (if landmark then 5 else 1) then break end
+		end
+		-- Food-court islands sit off the central concourse and away from the doors.
+		local u = if landmark then -halfWidth * .44 else 0
+		local v = if landmark then halfDepth * .43 else 0
+		stock("L0Table", u, v, 0)
+		stock("L0PlainChair", u - 4.25, v, -90)
+		stock("L0PlainChair", u + 4.25, v, 90)
+		if landmark then
+			stock("L0Table", halfWidth * .44, -v, 0)
+			stock("L0PlainChair", halfWidth * .44 + 4.45, -v + .2, 80)
+			stock("L0Vending", halfWidth * .32, v, 0)
+		end
+	end
+end
+
+local function destinationWing(region: string): boolean
+	return region == "medical" or region == "research" or region == "mall"
+end
+
+-- Sector halls.
 local function hall(ctx: Ctx, c: Maze.Chunk, r: Maze.Room)
 	local xa, za, xb, zb = roomBounds(r)
 	local cx, cz = (xa + xb) / 2, (za + zb) / 2
-	if c.region == "storage" then
+	if destinationWing(c.region) then
+		wingRoom(ctx, c, r, true)
+	elseif c.region == "storage" then
 		for z = za + 14, zb - 14, 16 do
 			for x = xa + 10, xb - 10, 5.4 do
 				if math.abs(x - cx) > 6 then prop(ctx, "StorageRack", x, z, 0) end -- cross aisle down the middle
 			end
 		end
 	elseif c.region == "filtration" then
-		local w = part(ctx, Vector3.new(xb - xa - 24, .4, zb - za - 24), Vector3.new(cx, .15, cz), Color3.fromRGB(38, 88, 94), Enum.Material.Glass,
-			{ Transparency = .3, Reflectance = .15, CanCollide = false, CanQuery = false })
+		local w = part(ctx, Vector3.new(xb - xa - 24, .4, zb - za - 24), Vector3.new(cx, .15, cz), Color3.fromRGB(37, 56, 53), Enum.Material.Glass,
+			{ Transparency = .44, Reflectance = .08, CanCollide = false, CanQuery = false })
 		w.Name = "Water"
-		pointLight(ctx, cx, 3, cz, Color3.fromRGB(153, 193, 194), .55, 17)
 		if hasKit("FiltrationTank") then
 			-- tank rows on the two long margins around the basin, a pump between every other pair, a header pipe over each row
 			for _, z in ipairs({ za + 6, zb - 6 }) do
@@ -666,9 +800,16 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 				else prop(ctx, "PipeRun", m, za + 3, 0, r.h - 1.96); prop(ctx, "PipeRun", m, za + 5.2, 0, r.h - 1.96) end
 			end
 		end
-		if isHall(r) then hall(ctx, c, r); if c.region == "filtration" then sectorRooms[r.id] = true end -- tank rows fill the hall
+		if isHall(r) then
+			hall(ctx, c, r)
+			if c.region == "filtration" or destinationWing(c.region) then sectorRooms[r.id] = true end
 		elseif r.w >= 2 and r.d >= 2 and r.id ~= (c.station and c.station.room) and r.id ~= (c.relay and c.relay.room) and r.id ~= c.sealed then
-			if c.region == "residential" then dorm(ctx, c, r); sectorRooms[r.id] = true
+			-- Furnish some quiet side rooms too. Leave larger rooms with generator pillars
+			-- to the wall dressing and preserve the approach to every station, relay and seal.
+			if destinationWing(c.region) and math.min(r.w,r.d) == 2 and decor(ctx, 7100 + r.id) < .45 then
+				wingRoom(ctx, c, r, false)
+				sectorRooms[r.id] = true
+			elseif c.region == "residential" then dorm(ctx, c, r); sectorRooms[r.id] = true
 			elseif c.region == "service" then office(ctx, r) end -- office keeps its walls for the dressing
 		end
 		if r.kind == "pool" then
@@ -720,6 +861,7 @@ function Builder.buildChunk(seed: number, cx: number, cz: number, state: { relay
 		model:SetAttribute("RevealedPos", ctx.origin + Vector3.new(x, 3, z))
 	end
 	model:SetAttribute("Region", c.region)
+	model:SetAttribute("Theme", c.recipe.theme)
 	return model
 end
 

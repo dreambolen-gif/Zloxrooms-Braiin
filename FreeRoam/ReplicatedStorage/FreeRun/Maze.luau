@@ -29,13 +29,16 @@ local RECIPES: { [string]: Recipe } = {
 	-- compact on purpose: rooms of 1-4 cells (12-48 studs), more corridors and solid blocks, so halls never feel empty
 	backrooms = { label = "Level 0", theme = "office", max = 3, corridor = .45, void = .12, loop = .2, wide = .1, h = 12, pillar = .6, dead = .12, weight = 70, keep = .18 },
 	maze = { label = "Maze Wing", theme = "office", max = 5, maxRoomArea = 4, keep = .65, corridor = .55, void = 0, loop = .1, wide = 0, h = 11, pillar = 0, dead = .3, weight = 5 },
-	hub = { label = "Central Hub", theme = "mall", max = 3, corridor = .5, void = .15, loop = .35, wide = .1, h = 12, pillar = .2, dead = .05, hall = { 6, 5 }, hallH = 14, weight = 0, keep = .3 },
+	hub = { label = "Central Hub", theme = "hub", max = 3, corridor = .5, void = .15, loop = .35, wide = .1, h = 12, pillar = .2, dead = .05, hall = { 6, 5 }, hallH = 14, weight = 0, keep = .3 },
 	storage = { label = "Storage", theme = "relay", max = 3, corridor = .5, void = .25, loop = .25, wide = .1, h = 12, pillar = .1, dead = .35, hall = { 8, 6 }, hallH = 20, weight = 4 },
 	utilities = { label = "Utilities", theme = "relay", max = 3, corridor = .55, void = .25, loop = .25, wide = .05, h = 11, pillar = 0, dead = .3, hall = { 6, 4 }, hallH = 14, weight = 4 },
 	filtration = { label = "Filtration", theme = "reservoir", max = 3, corridor = .45, void = .2, loop = .2, wide = .1, h = 12, pillar = .1, dead = .2, hall = { 7, 6 }, hallH = 18, weight = 3 },
 	maintenance = { label = "Maintenance", theme = "relay", max = 3, corridor = .6, void = .3, loop = .2, wide = 0, h = 11, pillar = 0, dead = .4, weight = 4 },
 	residential = { label = "Residential", theme = "school", max = 3, corridor = .45, void = .15, loop = .3, wide = .05, h = 11, pillar = 0, dead = .15, weight = 4 },
-	service = { label = "Service Wing", theme = "office", max = 3, corridor = .5, void = .2, loop = .25, wide = .05, h = 12, pillar = .1, dead = .2, weight = 4 },
+	service = { label = "Office Wing", theme = "service", max = 3, corridor = .5, void = .2, loop = .25, wide = .05, h = 12, pillar = .1, dead = .2, weight = 4 },
+	medical = { label = "Medical Wing", theme = "medical", max = 4, corridor = .62, void = .21, loop = .2, wide = .16, h = 11, pillar = 0, dead = .18, hall = { 6, 4 }, hallH = 13, weight = 0, keep = .43 },
+	mall = { label = "Mall Concourse", theme = "mall", max = 5, corridor = .38, void = .20, loop = .34, wide = .55, h = 15, pillar = .08, dead = .18, hall = { 8, 5 }, hallH = 21, weight = 0, keep = .48 },
+	research = { label = "Research and Observation", theme = "research", max = 4, corridor = .57, void = .24, loop = .18, wide = .1, h = 11, pillar = 0, dead = .26, hall = { 5, 4 }, hallH = 12, weight = 0, keep = .37 },
 }
 Maze.RECIPES = RECIPES
 local SITE_TYPES: { string } = { "backrooms", "maze", "storage", "utilities", "filtration", "maintenance", "residential", "service", "hub" }
@@ -73,8 +76,32 @@ local function siteType(seed: number, gx: number, gz: number): string
 	return "backrooms"
 end
 
+-- Three connected destination districts per 16-chunk survey square. Seeded rotations,
+-- slight offsets and clipped corners keep their thresholds abrupt without checkerboarding rooms.
+local districts = {
+	{ name = "medical", x = -4, z = -4, width = 2, depth = 1 },
+	{ name = "mall", x = 4, z = -3, width = 2, depth = 2 },
+	{ name = "research", x = 1, z = 4, width = 1, depth = 2 },
+}
+local function district(seed: number, cx: number, cz: number): (string?, boolean)
+	local gx, gz = math.floor((cx + 8) / 16), math.floor((cz + 8) / 16)
+	local x, z = cx - gx * 16, cz - gz * 16
+	local turn = Hash.pick(seed, gx, gz, 402, 4)
+	for _ = 1, turn do x, z = -z, x end
+	for index, wing in districts do
+		local dx = math.abs(x - wing.x - Hash.pick(seed, gx, gz, 403 + index * 2, 2))
+		local dz = math.abs(z - wing.z - Hash.pick(seed, gx, gz, 404 + index * 2, 2))
+		if dx <= wing.width and dz <= wing.depth and dx + dz < wing.width + wing.depth then
+			return wing.name, dx == 0 and dz == 0
+		end
+	end
+	return nil, false
+end
+
 function Maze.region(seed: number, cx: number, cz: number): string
 	if cx == 0 and cz == 0 then return "hub" end -- the anchor every seed expands from (hub weight 0: the only hub)
+	local destination = district(seed, cx, cz)
+	if destination then return destination end
 	local sx, sz = (cx + .5) / Maze.SITE, (cz + .5) / Maze.SITE
 	local gx, gz = math.floor(sx), math.floor(sz)
 	local best, bx, bz = math.huge, gx, gz
@@ -158,7 +185,8 @@ local function generate(seed: number, cx: number, cz: number): Chunk
 	local rng = Random.new(Hash.streamSeed(seed, 10, cx, cz))
 	local rects: { Rect } = {}
 	local hallId = 0
-	if rc.hall then
+	local destination, landmark = district(seed, cx, cz)
+	if rc.hall and (not destination or landmark) then
 		-- the sector's big hall, then the four strips around it (guillotine), each partitioned normally
 		local hw, hd = rc.hall[1], rc.hall[2]
 		if rng:NextNumber() < .5 then hw, hd = hd, hw end
@@ -375,11 +403,21 @@ local function generate(seed: number, cx: number, cz: number): Chunk
 	-- anomalies (rare, backrooms only): one room breaks the rules
 	if region == "backrooms" then
 		local a = hash(seed, cx, cz, 43)
-		local pick = rooms[1 + Hash.pick(seed, cx, cz, 44, #rooms)]
-		if not pick.void and pick.w * pick.d >= 4 and pick.id ~= chunk.sealed then
-			if a < .02 then pick.h = 60; pick.kind = "tall"; chunk.anomaly = "Endless Ceiling"
-			elseif a < .035 then pick.kind = "pool"; chunk.anomaly = "Flooded Room"
-			elseif a < .05 then pick.h = 7; pick.kind = "crawl"; chunk.anomaly = "Crawlspace" end
+		if a < .05 then
+			local eligible = {}
+			for _, room in rooms do
+				if not room.void and room.w * room.d >= 4 and not room.kind and room.id ~= chunk.sealed
+					and not (chunk.station and chunk.station.room == room.id)
+					and not (chunk.relay and chunk.relay.room == room.id) then
+					table.insert(eligible, room)
+				end
+			end
+			if #eligible > 0 then
+				local pick = eligible[1 + Hash.pick(seed, cx, cz, 44, #eligible)]
+				if a < .02 then pick.h = 60; pick.kind = "tall"; chunk.anomaly = "Endless Ceiling"
+				elseif a < .035 then pick.kind = "pool"; chunk.anomaly = "Flooded Room"
+				else pick.h = 7; pick.kind = "crawl"; chunk.anomaly = "Crawlspace" end
+			end
 		end
 	end
 
@@ -396,6 +434,8 @@ local function generate(seed: number, cx: number, cz: number): Chunk
 	end
 	return chunk
 end
+
+Maze.generateChunk = generate
 
 function Maze.chunk(seed: number, cx: number, cz: number): Chunk
 	local key = seed .. ":" .. cx .. ":" .. cz

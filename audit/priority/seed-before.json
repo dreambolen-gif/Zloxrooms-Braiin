@@ -1,0 +1,29 @@
+{
+  "seed": 295699373,
+  "minChunk": [
+    -10,
+    -9
+  ],
+  "maxChunk": [
+    10,
+    9
+  ],
+  "chunks": 399,
+  "studs": [
+    4032,
+    3648
+  ],
+  "walkableCells": 90423,
+  "generatorRoomPartitions": 50483,
+  "regionCounts": {
+    "backrooms": 253,
+    "maintenance": 22,
+    "service": 13,
+    "storage": 10,
+    "utilities": 8,
+    "hub": 1,
+    "residential": 46,
+    "filtration": 16,
+    "maze": 30
+  }
+}
