@@ -59,7 +59,7 @@ Config.FreeRoam = {
 }
 
 Config.DefaultDestination = "level0"
--- Rejoin record per traveller (MemoryStore hash map, shared with FreeRoam, which removes it on END SESSION).
+-- Dispatch closes the matching traveller's route after a confirmed Free Roam end-session arrival.
 Config.ExpeditionMap = "Site0Expeditions_v1"
 Config.ExpeditionRejoinSeconds = 2 * 60 * 60
 Config.DefaultMaxSize = 4

@@ -5,7 +5,6 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
-local MemoryStoreService = game:GetService("MemoryStoreService")
 local TweenService = game:GetService("TweenService")
 
 local FR = RS:WaitForChild("FreeRun")
@@ -484,7 +483,18 @@ end
 Players.PlayerAdded:Connect(onPlayer)
 for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayer, p) end
 
+local returning: { [Player]: boolean } = {}
+local function returnFailed(p: Player, message: string)
+	returning[p] = nil
+	if p.Parent == Players then
+		tell(p, { type = "toast", kind = "warn", text = "Return to the Lobby failed: " .. message })
+	end
+end
+TeleportService.TeleportInitFailed:Connect(function(p, _, message, placeId)
+	if placeId == Config.LOBBY_PLACE_ID and returning[p] then returnFailed(p, message) end
+end)
 Players.PlayerRemoving:Connect(function(p)
+	returning[p] = nil
 	Run.votes[p] = nil
 	lastPing[p], lastAction[p], lastRegroup[p], lastRegion[p] = nil, nil, nil, nil
 	task.defer(function()
@@ -559,11 +569,15 @@ ActionRemote.OnServerEvent:Connect(function(p, msg)
 		end
 	elseif msg.type == "leave" then
 		if RunService:IsStudio() then return tell(p, { type = "toast", kind = "warn", text = "End session teleports to the Lobby in a live server (not in Studio)." }) end
+		if returning[p] then return end
+		returning[p] = true
 		task.spawn(function()
-			-- leaving on purpose closes this player's Lobby rejoin route (Lobby Config.ExpeditionMap)
-			pcall(function() MemoryStoreService:GetHashMap("Site0Expeditions_v1"):RemoveAsync(tostring(p.UserId)) end)
-			local ok, err = pcall(function() TeleportService:TeleportAsync(Config.LOBBY_PLACE_ID, { p }) end)
-			if not ok then tell(p, { type = "toast", kind = "warn", text = "Return to the Lobby failed: " .. tostring(err) }) end
+			local ok, err = pcall(function()
+				local options = Instance.new("TeleportOptions")
+				options:SetTeleportData({ kind = "freeRoamEnded", serverId = game.PrivateServerId })
+				TeleportService:TeleportAsync(Config.LOBBY_PLACE_ID, { p }, options)
+			end)
+			if not ok then returnFailed(p, tostring(err)) end
 		end)
 	end
 end)

@@ -369,6 +369,7 @@ if MODE == "Lobby" then
 	-- The expedition this player dropped out of, if its route is still open (read once per visit).
 	-- Studio: workspace attribute LobbyDebugExpedition = "CALLSIGN" fakes one to test the banner.
 	local expeditionCache = setmetatable({}, { __mode = "k" })
+	local ExpeditionArrival = require(script.Parent:WaitForChild("ExpeditionArrival"))
 	local function expeditionOf(player)
 		local rec = expeditionCache[player]
 		if rec == nil then
@@ -376,7 +377,10 @@ if MODE == "Lobby" then
 			if type(fake) == "string" then
 				rec = { placeId = Config.FreeRoam.placeId, code = "studio", callsign = fake, dest = Config.FreeRoam.key, seed = 1847 }
 			elseif expeditionMap then
-				local ok, v = pcall(expeditionMap.GetAsync, expeditionMap, tostring(player.UserId))
+				local ok, v = pcall(function()
+					local join = if IS_STUDIO then nil else player:GetJoinData()
+					return ExpeditionArrival.read(expeditionMap, tostring(player.UserId), join, game.GameId, Config.FreeRoam.placeId)
+				end)
 				if not ok then
 					return nil -- try again on the next push
 				end
@@ -1114,7 +1118,7 @@ else
 		if simulateTeleports() then
 			return revert("STUDIO TEST: the teleport to " .. dest.number .. " was skipped.")
 		end
-		local okReserve, code = pcall(TeleportService.ReserveServer, TeleportService, dest.placeId)
+		local okReserve, code, reservedId = pcall(TeleportService.ReserveServer, TeleportService, dest.placeId)
 		if not okReserve or type(code) ~= "string" then
 			return revert("Could not open a route to " .. dest.number .. ".")
 		end
@@ -1141,7 +1145,7 @@ else
 			end
 		end)
 		if ok and dest.rejoinable and expeditionMap then
-			local rec = { placeId = dest.placeId, code = code, callsign = party.callsign, dest = dest.key, seed = seed, partyId = party.id }
+			local rec = { placeId = dest.placeId, serverId = reservedId, code = code, callsign = party.callsign, dest = dest.key, seed = seed, partyId = party.id }
 			for _, p in travellers do
 				task.spawn(pcall, expeditionMap.SetAsync, expeditionMap, tostring(p.UserId), rec, Config.ExpeditionRejoinSeconds)
 			end
