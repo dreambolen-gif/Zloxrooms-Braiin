@@ -1,0 +1,133 @@
+--!strict
+-- Terminal logs found on CRTs in Free Run. Background lore only: none of it is part of the main storyline,
+-- and none of it answers an open mystery (headcount, 03:12:47, Async Holdings, Lindh/Voss, the Okafors, Level ???).
+-- Formats from the lore bible: chat "<dana> did you go east", Site-0 memos in sentence case, sectors "C-07", cameras "CAM 04".
+export type Log = { title: string, header: string, lines: { string } }
+
+local Lore: { Log } = {
+	{ title = "#survey-3", header = "SITE-0 INTERNAL RELAY · CHANNEL #survey-3", lines = {
+		"<dana> did you go east",
+		"<kei> twice. it's the same hallway both times",
+		"<dana> same as in similar or same as in the same",
+		"<kei> my chalk mark was on the wrong wall the second time",
+		"<dana> ok. don't go east",
+	} },
+	{ title = "#survey-3 (2)", header = "SITE-0 INTERNAL RELAY · CHANNEL #survey-3", lines = {
+		"<ash> marcus is back",
+		"<dana> back from where. he was on the C-07 sweep",
+		"<ash> he walked in from the west door. the west door is a wall",
+		"<kei> is he ok",
+		"<ash> he says he's fine. he's walking wrong",
+		"<dana> define wrong",
+		"<ash> like he read about walking",
+		"<dana> do not let him near the relay. I'm coming down",
+	} },
+	{ title = "MEMO 0-211", header = "SITE-0 · DISPATCH WING · SUBLEVEL 4", lines = {
+		"To all field crews.",
+		"If a crewmate calls your name during a power loss, do not answer.",
+		"Wait for the lights. Count your crew by sight, not by voice.",
+		"If the count is higher than when you left, do not mention it on the relay.",
+		"Thank you for your continued participation.",
+	} },
+	{ title = "#maintenance", header = "SITE-0 INTERNAL RELAY · CHANNEL #maintenance", lines = {
+		"<d.west> who keeps replacing the tubes in the long hall",
+		"<r.okafor> nobody. we stopped stocking tubes in 2009",
+		"<d.west> they're new. still have the paper sleeve on",
+		"<r.okafor> then leave them. do not log it",
+		"<d.west> the hum is louder under the new ones",
+		"<r.okafor> do not log that either",
+	} },
+	{ title = "INCIDENT NOTE", header = "SITE-0 · FIELD NOTE · UNFILED", lines = {
+		"Lights out at 14:02 for nineteen seconds.",
+		"Emergency lamps came on in red. Six of them. We have four installed in this sector.",
+		"When the power came back the chair by the vending machine had moved one tile closer to us.",
+		"Nobody touched the chair.",
+		"We are not counting it as an incident.",
+	} },
+	{ title = "#survey-1", header = "SITE-0 INTERNAL RELAY · CHANNEL #survey-1", lines = {
+		"<k.lindh> signing in at the hub desk",
+		"<a.voss> same. pen's dry",
+		"<k.lindh> there are two of our names on the sheet already. same handwriting",
+		"<a.voss> from when",
+		"<k.lindh> it doesn't say when. it just says signed in",
+		"<a.voss> sign under them anyway. we need the relay code",
+	} },
+	{ title = "WANDERER'S NOTE", header = "TEXT FILE · notes_final_FINAL.txt", lines = {
+		"if you found this terminal you're further in than most.",
+		"the lights are honest. when they die, something else gets to be honest.",
+		"don't stare at the far end of a hallway too long. something might stare back and then just leave. that one's fine.",
+		"the one that's not fine uses your friends' names.",
+		"almond water is in the blue crates. not the white ones.",
+	} },
+	{ title = "#hub", header = "SITE-0 INTERNAL RELAY · CHANNEL #hub", lines = {
+		"<m.okafor> station 3 board says the filtration wing is 400m north",
+		"<kei> it was 300 yesterday",
+		"<m.okafor> it was 300 when I wrote it",
+		"<kei> so it moved or the board did",
+		"<m.okafor> the board is screwed to the wall",
+		"<kei> so it moved",
+	} },
+	{ title = "CAMERA LOG", header = "SITE-0 · SECURITY · CAM 04", lines = {
+		"02:58  CAM 04 nominal. Corridor empty.",
+		"03:01  CAM 04 nominal. Corridor empty.",
+		"03:04  CAM 04: one figure at the far end, standing.",
+		"03:07  CAM 04: figure standing. Has not moved.",
+		"03:10  CAM 04: operator walked to the corridor. Corridor empty.",
+		"03:13  CAM 04: one figure at the far end, standing.",
+		"Operator note: closer this time.",
+	} },
+	{ title = "#utilities", header = "SITE-0 INTERNAL RELAY · CHANNEL #utilities", lines = {
+		"<ash> breaker panel in the pipe room has a label I didn't write",
+		"<dana> what does it say",
+		"<ash> DO NOT RESTORE ZONE 9",
+		"<dana> we don't have a zone 9",
+		"<ash> there are nine switches",
+		"<dana> leave the ninth one off",
+	} },
+	{ title = "POLICY 4.2", header = "SITE-0 · FIELD HANDBOOK · EXCERPT", lines = {
+		"4.2  Do not report the hum.",
+		"4.3  Expedition crews are not to be counted at the door they entered by.",
+		"4.4  A crewmember who returns from a direction the crew did not send them in is to be welcomed normally.",
+		"4.5  Do not welcome them normally.",
+		"4.6  Section 4.5 is withdrawn.",
+	} },
+	{ title = "#residential", header = "SITE-0 INTERNAL RELAY · CHANNEL #residential", lines = {
+		"<kei> someone made the beds in the dorm block",
+		"<ash> we made them",
+		"<kei> all forty",
+		"<ash> we made four",
+		"<kei> there's a teddy on every pillow",
+		"<ash> please stop reading this channel at night",
+	} },
+	{ title = "SHIFT HANDOVER", header = "SITE-0 · STORAGE · HANDOVER SHEET", lines = {
+		"Crates counted: 212. Recounted: 212. Recounted after lunch: 213.",
+		"Extra crate is warm. Not opened.",
+		"Rack 14 is one rack longer than the aisle.",
+		"Forklift keys missing. Forklift also missing.",
+		"No other issues.",
+	} },
+	{ title = "#survey-3 (3)", header = "SITE-0 INTERNAL RELAY · CHANNEL #survey-3", lines = {
+		"<dana> roll call",
+		"<kei> here",
+		"<ash> here",
+		"<marcus> here",
+		"<dana> marcus your badge hasn't pinged the relay since tuesday",
+		"<marcus> here",
+	} },
+	{ title = "MEMO 0-117-B", header = "SITE-0 · DISPATCH WING · SUBLEVEL 4", lines = {
+		"Following Incident 0-117, CAM 09 remains out of rotation.",
+		"Crews may notice a damp carpet smell in sectors with no carpet.",
+		"This is expected.",
+		"Crews may notice a hallway that is not on the map.",
+		"Do not map it.",
+	} },
+	{ title = "PERSONAL", header = "TEXT FILE · dont_open.txt", lines = {
+		"day 6. the vending machine took my last coin and gave me a can that was already empty and cold.",
+		"day 7. I keep hearing my own footsteps a little after I stop.",
+		"day 9. lights went out twice. second time someone was standing where the lamp's light didn't reach. had my face. had my jacket.",
+		"day 9. it didn't move while I looked at it.",
+		"day 9. I looked away to write this.",
+	} },
+}
+
+return Lore

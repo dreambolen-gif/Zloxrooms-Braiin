@@ -1,0 +1,257 @@
+--!strict
+-- Free Run v2 self-checks. Run from the command bar / execute_luau:
+--   require(game.ServerScriptService.FreeRun.Tests).all()
+-- Returns a report string; every failure names the seed and chunk so it can be reproduced.
+local RS = game:GetService("ReplicatedStorage")
+local FR = RS:WaitForChild("FreeRun")
+local Maze = require(FR.Maze)
+
+local N = Maze.N
+local Tests = {}
+Tests.SEEDS = { 1847, 221781380, 99, 4242, 7, 31337, 555, 90210 }
+
+-- Same seed -> same chunk, whether generated fresh or in another order.
+function Tests.determinism(): { string }
+	local out = {}
+	for _, seed in ipairs(Tests.SEEDS) do
+		local sigs = {}
+		for cx = -2, 2 do for cz = -2, 2 do sigs[Maze.key(cx, cz)] = Maze.signature(Maze.chunk(seed, cx, cz)) end end
+		Maze.clearCache()
+		for cx = 2, -2, -1 do
+			for cz = 2, -2, -1 do
+				if Maze.signature(Maze.chunk(seed, cx, cz)) ~= sigs[Maze.key(cx, cz)] then
+					table.insert(out, ("seed %d chunk %d,%d differs between runs"):format(seed, cx, cz))
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Seams: both sides of every chunk edge agree on portals, and portal cells are walkable on both sides.
+function Tests.seams(): { string }
+	local out = {}
+	for _, seed in ipairs(Tests.SEEDS) do
+		for cx = -3, 3 do
+			for cz = -3, 3 do
+				local a, east, north = Maze.chunk(seed, cx, cz), Maze.chunk(seed, cx + 1, cz), Maze.chunk(seed, cx, cz + 1)
+				local function same(x: { number }, y: { number }) return table.concat(x, ",") == table.concat(y, ",") end
+				if not same(a.portals.E, east.portals.W) then table.insert(out, ("seed %d %d,%d east seam mismatch"):format(seed, cx, cz)) end
+				if not same(a.portals.N, north.portals.S) then table.insert(out, ("seed %d %d,%d north seam mismatch"):format(seed, cx, cz)) end
+				if #a.portals.E == 0 or #a.portals.N == 0 then table.insert(out, ("seed %d %d,%d edge without a portal"):format(seed, cx, cz)) end
+				for _, j in ipairs(a.portals.E) do
+					if a.rooms[a.cell[Maze.idx(N - 1, j)]].void or east.rooms[east.cell[Maze.idx(0, j)]].void then
+						table.insert(out, ("seed %d %d,%d east portal %d lands in a void"):format(seed, cx, cz, j))
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Connectivity: flood fill from the hub over a 9 x 9 chunk window (closed doors stay closed);
+-- every walkable cell of the inner 7 x 7, except sealed rooms, must be reached.
+-- Also counts loops (edges - nodes + 1 over the room graph) and the region mix.
+function Tests.connectivity(seed: number): ({ string }, number, number, { [string]: number })
+	local out = {}
+	local R = 4
+	local seen: { [string]: boolean } = {}
+	local function k(cx: number, cz: number, i: number, j: number) return cx .. ":" .. cz .. ":" .. i .. ":" .. j end
+	local start = Maze.chunk(seed, 0, 0)
+	local st = start.station :: { i: number, j: number, room: number }
+	local queue = { { 0, 0, st.i, st.j } }
+	seen[k(0, 0, st.i, st.j)] = true
+	local head = 1
+	while head <= #queue do
+		local q = queue[head]
+		head += 1
+		for _, n in ipairs(Maze.neighbours(seed, q[1], q[2], q[3], q[4])) do
+			if math.abs(n[1]) > R or math.abs(n[2]) > R then continue end
+			local key = k(n[1], n[2], n[3], n[4])
+			if not seen[key] then seen[key] = true; table.insert(queue, n) end
+		end
+	end
+	local cells, missed, loops = 0, 0, 0
+	local mix: { [string]: number } = {}
+	for cx = -R + 1, R - 1 do
+		for cz = -R + 1, R - 1 do
+			local c = Maze.chunk(seed, cx, cz)
+			mix[c.region] = (mix[c.region] or 0) + 1
+			local live, links = 0, 0
+			local linked: { [number]: boolean } = {}
+			for _, r in ipairs(c.rooms) do if not r.void then live += 1 end end
+			for key, kind in pairs(c.openE) do
+				local a, b = c.cell[key + 1], c.cell[key + N + 1]
+				if kind == "open" and not linked[a * 4096 + b] then linked[a * 4096 + b] = true; links += 1 end
+			end
+			for key, kind in pairs(c.openN) do
+				local a, b = c.cell[key + 1], c.cell[key + 2]
+				if kind == "open" and not linked[a * 4096 + b] then linked[a * 4096 + b] = true; links += 1 end
+			end
+			loops += math.max(0, links - live + 1)
+			local doors: { [number]: number } = {}
+			for i = 0, N - 1 do
+				for j = 0, N - 1 do
+					local r = c.rooms[c.cell[Maze.idx(i, j)]]
+					if r.void or r.id == c.sealed then continue end
+					cells += 1
+					if not seen[k(cx, cz, i, j)] then
+						missed += 1
+						if missed <= 5 then table.insert(out, ("seed %d chunk %d,%d cell %d,%d unreachable (%s)"):format(seed, cx, cz, i, j, c.region)) end
+					end
+				end
+			end
+			for key, kind in pairs(c.openE) do
+				if kind == "open" then
+					local a, b = c.cell[key + 1], c.cell[key + N + 1]
+					doors[a] = (doors[a] or 0) + 1; doors[b] = (doors[b] or 0) + 1
+				end
+			end
+			for key, kind in pairs(c.openN) do
+				if kind == "open" then
+					local a, b = c.cell[key + 1], c.cell[key + 2]
+					doors[a] = (doors[a] or 0) + 1; doors[b] = (doors[b] or 0) + 1
+				end
+			end
+			for _, r in ipairs(c.rooms) do
+				if not r.void and r.id ~= c.sealed and not doors[r.id] and live > 1 then
+					-- a room may still be reached only through a portal; that is fine
+					local portal = false
+					for _, j in ipairs(c.portals.W) do if r.x == 0 and j >= r.z and j < r.z + r.d then portal = true end end
+					for _, j in ipairs(c.portals.E) do if r.x + r.w == N and j >= r.z and j < r.z + r.d then portal = true end end
+					for _, i in ipairs(c.portals.S) do if r.z == 0 and i >= r.x and i < r.x + r.w then portal = true end end
+					for _, i in ipairs(c.portals.N) do if r.z + r.d == N and i >= r.x and i < r.x + r.w then portal = true end end
+					if not portal then table.insert(out, ("seed %d chunk %d,%d room %d has no door"):format(seed, cx, cz, r.id)) end
+				end
+			end
+		end
+	end
+	if missed > 5 then table.insert(out, ("seed %d: %d more unreachable cells"):format(seed, missed - 5)) end
+	return out, cells, loops, mix
+end
+
+-- Region mix over a wide area: mostly backrooms, with every sector type present.
+function Tests.regions(): { string }
+	local out = {}
+	for _, seed in ipairs({ 1847, 99, 4242 }) do
+		local mix, total = {}, 0
+		for cx = -15, 14 do
+			for cz = -15, 14 do
+				local r = Maze.region(seed, cx, cz)
+				mix[r] = (mix[r] or 0) + 1
+				total += 1
+			end
+		end
+		local share = (mix.backrooms or 0) / total
+		if share < .55 or share > .85 then table.insert(out, ("seed %d: backrooms %.0f%% of 900 chunks (want ~70%%)"):format(seed, share * 100)) end
+		local kinds = 0
+		for _ in pairs(mix) do kinds += 1 end
+		if kinds < 6 then table.insert(out, ("seed %d: only %d region types in 900 chunks"):format(seed, kinds)) end
+	end
+	return out
+end
+
+-- Build smoke: build the hub and a few chunks of every region type, report errors and part counts.
+function Tests.buildSmoke(): { string }
+	local Builder = require(script.Parent.Builder)
+	local out = {}
+	local seen: { [string]: number } = {}
+	local errors, parts, built = 0, 0, 0
+	local t0 = os.clock()
+	for _, seed in ipairs({ 1847, 99 }) do
+		for cx = -6, 6 do
+			for cz = -6, 6 do
+				local region = Maze.region(seed, cx, cz)
+				if (seen[region] or 0) >= 2 then continue end
+				seen[region] = (seen[region] or 0) + 1
+				local ok, m = pcall(Builder.buildChunk, seed, cx, cz, { relays = {}, revealed = {} })
+				if ok then
+					built += 1
+					parts += #m:GetDescendants()
+					m:Destroy()
+				else
+					errors += 1
+					table.insert(out, ("build error seed %d chunk %d,%d %s: %s"):format(seed, cx, cz, region, tostring(m)))
+				end
+			end
+		end
+	end
+	table.insert(out, 1, ("built %d chunks in %.2fs (%.0f instances each), %d errors"):format(built, os.clock() - t0, parts / math.max(1, built), errors))
+	return out
+end
+
+-- Clipping: kit props that sit inside walls, pillars or other props (boxes shrunk to 85%, so touching is fine).
+function Tests.clipping(): (number, { string })
+	local Builder = require(script.Parent.Builder)
+	local kit = game:GetService("ServerStorage"):FindFirstChild("FreeRunPropKit")
+	if not kit then return 0, { "no FreeRunPropKit" } end
+	local propNames, fixtures = {}, { L0CeilingGrid = true, L0Fixture = true, L0Baseboard = true, L0Vent = true, WallCap = true } -- WallCap hugs wall ends by design
+	for _, d in ipairs(kit:GetDescendants()) do if d:IsA("BasePart") and not fixtures[d.Name] then propNames[d.Name] = true end end
+	local function label(x: BasePart): string
+		local m = x.Parent
+		return if m and m:IsA("Model") and kit:FindFirstChild(m.Name, true) then m.Name else x.Name
+	end
+	local stacked = { ["CRT|Desk"] = true, ["Desk|CRT"] = true, ["CardboardBox|FilingCabinet"] = true, ["FilingCabinet|CardboardBox"] = true }
+	local folder = Instance.new("Folder")
+	folder.Name = "FreeRunClipTest"
+	folder.Parent = workspace -- spatial queries only see parts in the workspace
+	local hits, built = {}, 0
+	for _, seed in ipairs(Tests.SEEDS) do
+		for cx = -2, 2 do
+			for cz = -2, 2 do
+				local ok, m = pcall(Builder.buildChunk, seed, cx, cz, { relays = {}, revealed = {} })
+				if not ok then hits["build error " .. tostring(m)] = 1; continue end
+				built += 1
+				local region = m:GetAttribute("Region")
+				m.Parent = folder
+				local params = OverlapParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = { m }
+				for _, x in ipairs(m:GetDescendants()) do
+					if not (x:IsA("BasePart") and propNames[x.Name]) then continue end
+					for _, o in ipairs(workspace:GetPartBoundsInBox(x.CFrame, x.Size * .85, params)) do
+						if o == x or o.Parent == x.Parent or o.Transparency >= 1 or o.Name == "Floor" or o.Name == "Ceiling" or fixtures[o.Name] or o.Name == "LightPanel" or o.Name == "DeadPanel" then continue end
+						if stacked[label(x) .. "|" .. label(o)] then continue end
+						local k = tostring(region) .. ": " .. label(x) .. " in " .. (if propNames[o.Name] then label(o) else o.Name)
+						hits[k] = (hits[k] or 0) + 1
+					end
+				end
+				m:Destroy()
+				if built % 4 == 0 then task.wait() end
+			end
+		end
+	end
+	folder:Destroy()
+	local out = {}
+	for k, n in pairs(hits) do table.insert(out, k .. " x" .. n) end
+	table.sort(out)
+	return built, out
+end
+
+function Tests.all(): string
+	local lines = {}
+	local function section(name: string, problems: { string })
+		table.insert(lines, ("%s: %d problems"):format(name, #problems))
+		for i, p in ipairs(problems) do if i <= 8 then table.insert(lines, "  " .. p) end end
+	end
+	section("determinism", Tests.determinism())
+	section("seams", Tests.seams())
+	local all, cells, loops, chunks = {}, 0, 0, 0
+	for _, seed in ipairs(Tests.SEEDS) do
+		local p, c, l = Tests.connectivity(seed)
+		for _, x in ipairs(p) do table.insert(all, x) end
+		cells += c; loops += l; chunks += 49
+	end
+	section(("connectivity (%d cells, %.1f loops per chunk)"):format(cells, loops / chunks), all)
+	if loops / chunks < 1 then table.insert(lines, "  too few loops") end
+	section("regions", Tests.regions())
+	local b = Tests.buildSmoke()
+	table.insert(lines, "build: " .. table.remove(b, 1))
+	for _, x in ipairs(b) do table.insert(lines, "  " .. x) end
+	local built, clips = Tests.clipping()
+	section(("clipping (%d chunks)"):format(built), clips)
+	return table.concat(lines, "\n")
+end
+
+return Tests
